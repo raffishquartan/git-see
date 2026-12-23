@@ -16,8 +16,18 @@ For each release:
 
 1. Set `version` in `pyproject.toml`, run `uv lock`, and merge to `main`.
 2. Optionally rehearse: run the `release` workflow by hand. It checks and builds, and uploads nothing.
-3. Publish a GitHub release on `main` with the tag `v<version>`. A pre-release is never uploaded;
-   turning it into a full release uploads it.
+3. Tag the merged commit and push the tag:
+
+   ```sh
+   git switch main && git pull
+   git tag v<version> && git push origin v<version>
+   ```
+
+The workflow uploads to PyPI, with attestations, then creates the GitHub release with generated
+notes. Release by pushing the tag, not with `gh release create`: that publishes the release page
+before any check has run. Only plain `X.Y.Z` versions are uploaded.
+
+If only the release-page step fails, the package is already published: re-run the failed job.
 
 The workflow refuses to upload if a check fails on any supported Python, the tag does not match the
 version or the commit is not on `main`. These guards are in `release.yml` itself: anyone who can
@@ -27,8 +37,6 @@ If an upload fails and PyPI holds no file of that version (for example the publi
 registered), re-run the failed job. A published file cannot be replaced, so after a partial upload
 release a new version.
 
-The package on PyPI contains the program source, whatever the repository's visibility.
-
 ## Pins
 
 Update by hand: workflow actions (by commit), the uv version in both workflows, and the build tools:
@@ -37,5 +45,4 @@ Update by hand: workflow actions (by commit), the uv version in both workflows, 
 echo hatchling | uv pip compile - --generate-hashes --python-version 3.14 -o build-constraints.txt
 ```
 
-If the repository becomes public, consider turning attestations on and adding a protected
-environment (and naming it on PyPI too).
+Consider protecting `v*` tags and adding an environment (named on PyPI too).

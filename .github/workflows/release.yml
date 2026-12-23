@@ -2,9 +2,8 @@
 name: release
 
 on:
-  release:
-    # Not published: that skips a pre-release which is later promoted.
-    types: [released]
+  push:
+    tags: ["v*"]
   # A rehearsal: checks and builds, never uploads to PyPI.
   workflow_dispatch:
 
@@ -30,13 +29,15 @@ jobs:
           version: "0.12.1"
           enable-cache: false
       - name: Released commit is on main
-        if: github.event_name == 'release'
+        if: github.event_name == 'push'
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - name: Release tag matches the package version
-        if: github.event_name == 'release'
+        if: github.event_name == 'push'
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.ref_name }}
         run: |
+          echo "$TAG" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+' ||
+            { echo "release tag $TAG is not a plain vX.Y.Z version" >&2; exit 1; }
           version="v$(uv version --short)"
           [ "$TAG" = "$version" ] || { echo "release tag $TAG is not $version" >&2; exit 1; }
       - run: uv build --build-constraints build-constraints.txt --require-hashes
@@ -50,7 +51,7 @@ jobs:
 
   publish:
     needs: verify
-    if: github.event_name == 'release'
+    if: github.event_name == 'push'
     # The publish action runs in a container, which ubuntu-slim cannot do.
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -62,6 +63,20 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
-        with:
-          # Attestations name the source repository in a permanent public log.
-          attestations: false
+
+  # Last, so the release this job creates never names a version that PyPI does not have.
+  github-release:
+    needs: publish
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the release unless it exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --verify-tag --generate-notes --title "$TAG"
