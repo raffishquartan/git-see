@@ -1,0 +1,6 @@
+cc-sessions/
+.codegraph/
+.worktrees/
+__pycache__/
+*.pyc
+.venv/
