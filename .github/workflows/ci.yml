@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  pull_request:
+    paths-ignore: ["openspec/**"]
+  push:
+    branches: [main]
+    paths-ignore: ["openspec/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-slim
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        # Pull requests test the newest supported Python only; main and manual runs test them all.
+        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.14"]' || '["3.9","3.10","3.11","3.12","3.13","3.14"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv run --locked python -V
+      - run: scripts/check.sh

@@ -1,9 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
 [project]
 name = "git-see"
-version = "0.1.0"
+version = "0.2.0"
 description = "git lol / lola / lolf as a web page"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "git-see contributors" }]
 requires-python = ">=3.9"
 dependencies = []
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Version Control :: Git",
+]
+
+[project.scripts]
+git-see = "git_see.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["git_see"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/git_see", "/pyproject.toml", "/README.md", "/LICENSE"]
 
 [dependency-groups]
 dev = ["pytest>=8,<9", "ruff>=0.6", "mypy>=1.11"]
