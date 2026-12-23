@@ -67,7 +67,10 @@ def main() -> None:
         Remotes(Remote("origin", "acme/fixture"), None),
         PrResult(PrStatus.SKIPPED, "synthetic fixture"),
         pr_slug="acme/fixture",
-        pushed={c.hash for c in history.commits},
+        pushed={c.hash: "origin" for c in history.commits},
+        tags={},
+        initial_filter="",
+        initial_lol=False,
         trunk=("refs/heads/main", history.head_commit or ""),
         generated_at="2026-01-02T03:04:05+00:00",
     )

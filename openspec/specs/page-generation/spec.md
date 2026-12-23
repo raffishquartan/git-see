@@ -6,7 +6,7 @@ Running `git see` turns the current repository's history into a bookmarkable sta
 ## Requirements
 
 ### Requirement: Command invocation
-`git see` SHALL generate a page for the repository containing the current directory (including linked worktrees) and open it in the default browser. `--no-open` SHALL generate without opening. The path of the page SHALL be printed on stdout. `-h` SHALL print usage.
+`git see [<filter>...]` SHALL generate a page for the repository containing the current directory (including linked worktrees) and open it in the default browser, showing all history (`lola`) narrowed by the filters. `--lol` SHALL start in current-branch view. `--no-open` SHALL generate without opening. The path of the page SHALL be printed on stdout. `-h` SHALL print usage.
 
 #### Scenario: Inside a repository
 - **WHEN** `git see` runs inside a repository with commits
@@ -17,8 +17,12 @@ Running `git see` turns the current repository's history into a bookmarkable sta
 - **THEN** it exits non-zero with a one-line message and writes no page
 
 #### Scenario: Unknown option
-- **WHEN** an unknown option or (in this change) any positional argument is given
+- **WHEN** an unknown option is given
 - **THEN** it exits non-zero with usage
+
+#### Scenario: Filter matching nothing
+- **WHEN** a filter argument matches no ref or commit
+- **THEN** it exits non-zero naming the argument and writes no page
 
 #### Scenario: Browser cannot be opened
 - **WHEN** no browser can be launched

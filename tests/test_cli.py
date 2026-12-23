@@ -64,7 +64,7 @@ def test_browser_failure_is_not_fatal(
     assert "could not open a browser" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("args", [["--nope"], ["main"]])
+@pytest.mark.parametrize("args", [["--nope"]])
 def test_usage_errors(args: list[str]) -> None:
     with pytest.raises(SystemExit) as exit_info:
         main(args)
@@ -118,3 +118,30 @@ def test_prune_failure_is_only_a_warning(
     monkeypatch.setattr("git_see.cli.prune", fail)
     assert run_in(repo, monkeypatch, "--offline", "--no-open") == 0
     assert "could not prune" in capsys.readouterr().err
+
+
+def test_filters_and_lol_become_the_initial_view(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, cache: Path
+) -> None:
+    repo.commit("root")
+    assert run_in(repo, monkeypatch, "--offline", "--no-open", "--lol", "main", "^HEAD~0") == 0
+    (page,) = cache.glob("*.html")
+    assert '"initial":{"filter":"main ^HEAD~0","lol":true}' in page.read_text()
+
+
+def test_unmatched_filter_writes_nothing(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, cache: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo.commit("root")
+    assert run_in(repo, monkeypatch, "--offline", "--no-open", "*nope*") == 1
+    assert "no branch/ref matches: *nope*" in capsys.readouterr().err
+    assert not cache.exists()
+
+
+def test_lol_needs_a_head(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo.commit("root")
+    repo.git("checkout", "-q", "--orphan", "feat/new")
+    assert run_in(repo, monkeypatch, "--offline", "--no-open", "--lol") == 1
+    assert "HEAD has no commit" in capsys.readouterr().err

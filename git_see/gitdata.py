@@ -107,12 +107,13 @@ def _read_refs(root: Path) -> list[Ref]:
     # Ref names may contain Unicode line separators, so split on newline only.
     for line in run_git(root, "for-each-ref", f"--format={fmt}").split("\n")[:-1]:
         name, kind_of, oid, peeled_kind, peeled, symref = line.split("\0")
+        own = oid
         if kind_of == "tag":
             kind_of, oid = peeled_kind, peeled
         if kind_of != "commit":
             continue
         kind = next((k for prefix, k in kinds.items() if name.startswith(prefix)), RefKind.OTHER)
-        refs.append(Ref(name, RefKind.STASH if name == "refs/stash" else kind, oid, symref))
+        refs.append(Ref(name, RefKind.STASH if name == "refs/stash" else kind, oid, symref, own))
     return refs
 
 
