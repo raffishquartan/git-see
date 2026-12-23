@@ -26,7 +26,7 @@ _ESCAPES = {
 def _commit(
     commit: Commit, pushed: set[str], prs: PrResult, pr_base: str | None
 ) -> dict[str, object]:
-    found = match(commit.hash, commit.message, prs.items, pr_base)
+    found = match(commit.hash, commit.subject, prs.items, pr_base)
     return {
         "h": commit.hash,
         "p": commit.parents,
@@ -36,6 +36,7 @@ def _commit(
         "cn": commit.committer_name,
         "ce": commit.committer_email,
         "ct": commit.commit_time,
+        "s": commit.subject,
         "m": commit.message,
         "files": commit.files,
         "n": commit.file_count,
@@ -98,13 +99,13 @@ def _hash(text: str) -> str:
 
 
 def render(data: dict[str, object]) -> str:
-    script = "".join((WEB / name).read_text() for name in _SCRIPTS)
-    style = (WEB / "style.css").read_text()
+    script = "".join((WEB / name).read_text(encoding="utf-8") for name in _SCRIPTS)
+    style = (WEB / "style.css").read_text(encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     for raw, escaped in _ESCAPES.items():
         payload = payload.replace(raw, escaped)
     csp = f"default-src 'none'; script-src {_hash(script)}; style-src {_hash(style)}"
-    shell = (WEB / "template.html").read_text()
+    shell = (WEB / "template.html").read_text(encoding="utf-8")
     # The data is substituted last so that its text is never scanned for placeholders.
     for name, value in (("__CSP__", csp), ("__STYLE__", style), ("__SCRIPT__", script)):
         shell = shell.replace(name, value)

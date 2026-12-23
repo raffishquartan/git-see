@@ -48,8 +48,11 @@ def parse_url(url: str) -> str | None:
     if scp:
         host, path, over_ssh = scp.group(1), scp.group(2), True
     else:
-        parts = urlsplit(url)
-        host, path, over_ssh = parts.hostname or "", parts.path, parts.scheme == "ssh"
+        try:
+            parts = urlsplit(url)
+            host, path, over_ssh = parts.hostname or "", parts.path, parts.scheme == "ssh"
+        except ValueError:
+            return None
     if host != "github.com" and over_ssh and host:
         host = _ssh_hostname(host)
     if host not in ("github.com", "ssh.github.com"):

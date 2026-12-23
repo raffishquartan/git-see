@@ -21,4 +21,4 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.mypy]
 strict = true
-files = ["git_see", "tests"]
+files = ["git_see", "tests", "scripts"]

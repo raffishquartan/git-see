@@ -32,7 +32,7 @@ test("detached HEAD is labelled on its commit", () => {
 });
 
 test("a row shows the short hash and the subject only", () => {
-  const view = rowView({ h: "0123456789abcdef", m: "subject\n\nbody" }, undefined);
+  const view = rowView({ h: "0123456789abcdef", s: "subject" }, undefined);
   assert.deepStrictEqual(view, { hash: "01234567", subject: "subject", refs: [] });
 });
 

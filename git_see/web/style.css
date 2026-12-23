@@ -38,8 +38,6 @@ main { padding: 4px 8px; overflow-x: auto; }
   align-items: center;
   height: 22px;
   white-space: pre;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 22px;
 }
 .graph { flex: none; height: 22px; margin-right: 6px; fill: none; stroke-width: 1.6; }
 .hash { color: var(--hash); margin-right: 8px; }

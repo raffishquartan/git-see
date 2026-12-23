@@ -64,3 +64,8 @@ test("every parent link is continuous from child row to parent row", () => {
     assert.deepStrictEqual([...into].sort(), [...out].sort(), `between rows ${i - 1} and ${i}`);
   }
 });
+
+test("a shallow boundary has no parents and still ends in a stub", () => {
+  const rows = layout([c("b", "a"), { h: "a", p: [], shallow: true }], "b");
+  assert.strictEqual(rows[1].stub, true);
+});

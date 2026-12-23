@@ -23,7 +23,14 @@ def test_github_urls(url: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "url", ["https://gitlab.com/a/b", "/tmp/x", "https://github.com/a", "git@github.com:a/b;c"]
+    "url",
+    [
+        "https://gitlab.com/a/b",
+        "/tmp/x",
+        "https://github.com/a",
+        "git@github.com:a/b;c",
+        "https://[bad/a/b",
+    ],
 )
 def test_other_urls(url: str) -> None:
     assert parse_url(url) is None

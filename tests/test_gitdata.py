@@ -119,3 +119,73 @@ def test_files_unavailable(repo: Repo) -> None:
     assert len(history.commits) == 2
     assert not history.files_available
     assert all(c.files is None for c in history.commits)
+
+
+def test_repository_fsmonitor_command_never_runs(repo: Repo, tmp_path: Path) -> None:
+    head = repo.commit("root")
+    repo.git("update-index", "--add", "--cacheinfo", f"160000,{head},module")
+    repo.git("commit", "-q", "-m", "submodule")
+    canary = tmp_path / "ran"
+    hook = tmp_path / "hook.sh"
+    hook.write_text(f"#!/bin/sh\ntouch {canary}\n")
+    hook.chmod(0o755)
+    repo.git("config", "core.fsmonitor", str(hook))
+    collect(repo.path)
+    assert not canary.exists()
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\u0085"])
+def test_ref_names_with_unicode_separators(repo: Repo, separator: str) -> None:
+    repo.commit("root")
+    repo.git("branch", f"feat/a{separator}b")
+    assert f"refs/heads/feat/a{separator}b" in {r.name for r in collect(repo.path).refs}
+
+
+def test_symbolic_refs_are_kept(repo: Repo) -> None:
+    head = repo.commit("root")
+    repo.git("update-ref", "refs/remotes/origin/main", head)
+    repo.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    refs = {r.name: (r.commit, r.alias_of) for r in collect(repo.path).refs}
+    assert refs["refs/remotes/origin/HEAD"] == (head, "refs/remotes/origin/main")
+
+
+def test_core_worktree_cannot_redirect(repo: Repo, tmp_path: Path) -> None:
+    repo.commit("root")
+    other = tmp_path / "other"
+    other.mkdir()
+    repo.git("config", "core.worktree", str(other))
+    assert collect(repo.path).name == "project"
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("diff.orderFile", "/nonexistent"),
+        ("diff.renameLimit", "1"),
+        ("diff.ignoreSubmodules", "all"),
+    ],
+)
+def test_diff_settings_do_not_change_files(repo: Repo, key: str, value: str) -> None:
+    head = repo.commit("root", "one")
+    repo.commit("more", "two")
+    (repo.path / "one").rename(repo.path / "uno")
+    (repo.path / "two").rename(repo.path / "dos")
+    (repo.path / "uno").write_text("root changed")
+    repo.git("add", "-A")
+    repo.git("update-index", "--add", "--cacheinfo", f"160000,{head},module")
+    repo.git("commit", "-q", "-m", "move")
+    expected = collect(repo.path).commits[0].files
+    repo.git("config", key, value)
+    assert collect(repo.path).commits[0].files == expected
+
+
+def test_linked_worktree_uses_the_repository_name(repo: Repo, tmp_path: Path) -> None:
+    repo.commit("root")
+    repo.git("worktree", "add", "-q", "-b", "feat/w", str(tmp_path / "elsewhere"))
+    assert collect(tmp_path / "elsewhere").name == "project"
+
+
+def test_subject_is_git_subject(repo: Repo) -> None:
+    repo.commit("root")
+    repo.git("commit", "-q", "--allow-empty", "--cleanup=verbatim", "-m", "\n\none\ntwo\n\nbody")
+    assert collect(repo.path).commits[0].subject == "one two"

@@ -29,7 +29,7 @@
   }
 
   function rowView(commit, refs) {
-    return { hash: commit.h.slice(0, 8), subject: commit.m.split("\n", 1)[0], refs: refs || [] };
+    return { hash: commit.h.slice(0, 8), subject: commit.s, refs: refs || [] };
   }
 
   function statusView(data) {

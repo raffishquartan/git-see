@@ -42,7 +42,7 @@
       });
 
       const own = inherited ? inherited.colour : colour++ % COLOURS;
-      let stub = false;
+      let stub = Boolean(commit.shallow);
       commit.p.forEach((parent, n) => {
         if (!present.has(parent)) {
           stub = true;

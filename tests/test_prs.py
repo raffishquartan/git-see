@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from git_see.prs import PullRequest, fetch, match, pr_repository
+from git_see.prs import GhError, PullRequest, fetch, match, pr_repository
 
 
 def fake_gh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str) -> None:
@@ -36,6 +36,7 @@ def test_fetch_ok(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_gh(tmp_path, monkeypatch, f"cat {tmp_path}/out.json")
     result = fetch("acme/tool")
     assert result.status == "ok"
+    assert result.items
     assert result.items[0].merge_commit == "a" * 40
     assert result.items[1].merge_commit is None
 
@@ -90,3 +91,19 @@ def test_match_merge_commit_first_then_message() -> None:
     assert match("c3", "feat: thing (#7)\n\nbody", [pr], base) == (7, "u7")
     assert match("c4", "close the hole (PR 232 review)", [pr], base) is None
     assert match("c5", "Merge pull request #9 from a/b", [], None) is None
+
+
+def test_huge_number_is_ignored() -> None:
+    assert match("c", "x (#" + "9" * 5000 + ")", [], "https://github.com/a/b") is None
+
+
+def test_gh_not_executable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "gh").write_text("#!/bin/sh\n")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert fetch("acme/tool").status == "unavailable"
+
+
+def test_failed_parent_lookup_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_gh(tmp_path, monkeypatch, "echo boom >&2; exit 1")
+    with pytest.raises(GhError, match="boom"):
+        pr_repository("me/tool", None, ask_gh=True)

@@ -12,7 +12,7 @@ from pathlib import Path
 from git_see.cache import cache_dir, prune, write_page
 from git_see.gitdata import GitError, collect
 from git_see.page import build_data, render
-from git_see.prs import PrResult, fetch, pr_repository
+from git_see.prs import GhError, PrResult, PrStatus, fetch, pr_repository
 from git_see.remote import Remotes, default_branch, find_remotes, on_remote
 
 
@@ -29,11 +29,15 @@ def _parse(argv: list[str]) -> argparse.Namespace:
 
 def _pull_requests(remotes: Remotes, offline: bool) -> tuple[PrResult, str | None]:
     if remotes.chosen is None:
-        return PrResult("no-remote", remotes.reason), None
+        return PrResult(PrStatus.NO_REMOTE, remotes.reason), None
     upstream = remotes.upstream.slug if remotes.upstream else None
-    slug = pr_repository(remotes.chosen.slug, upstream, ask_gh=not offline)
     if offline:
-        return PrResult("skipped", "--offline was given"), slug
+        slug = pr_repository(remotes.chosen.slug, upstream, ask_gh=False)
+        return PrResult(PrStatus.SKIPPED, "--offline was given"), slug
+    try:
+        slug = pr_repository(remotes.chosen.slug, upstream, ask_gh=True)
+    except GhError as error:
+        return PrResult(PrStatus.UNAVAILABLE, str(error)), remotes.chosen.slug
     return fetch(slug), slug
 
 
@@ -41,7 +45,7 @@ def _generate(offline: bool) -> Path:
     history = collect(Path.cwd())
     remotes = find_remotes(history.path)
     prs, pr_slug = _pull_requests(remotes, offline)
-    if prs.status == "unavailable":
+    if prs.status is PrStatus.UNAVAILABLE:
         print(f"git see: gh not used: {prs.reason}", file=sys.stderr)
     name = remotes.chosen.name if remotes.chosen else None
     data = build_data(
@@ -55,7 +59,10 @@ def _generate(offline: bool) -> Path:
     )
     directory = cache_dir()
     page = write_page(directory, history.name, str(history.path), render(data))
-    prune(directory, time.time())
+    try:
+        prune(directory, time.time())
+    except OSError as error:
+        print(f"git see: could not prune old pages: {error}", file=sys.stderr)
     return page
 
 

@@ -105,3 +105,16 @@ def test_git_runs_the_launcher_through_a_symlink(repo: Repo, tmp_path: Path) -> 
     )
     assert done.returncode == 0, done.stderr
     assert done.stdout.strip().endswith(".html")
+
+
+def test_prune_failure_is_only_a_warning(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo.commit("root")
+
+    def fail(*args: object) -> None:
+        raise PermissionError("locked")
+
+    monkeypatch.setattr("git_see.cli.prune", fail)
+    assert run_in(repo, monkeypatch, "--offline", "--no-open") == 0
+    assert "could not prune" in capsys.readouterr().err

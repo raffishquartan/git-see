@@ -3,10 +3,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 
 
-@dataclass
+class RefKind(str, Enum):
+    BRANCH = "branch"
+    REMOTE = "remote"
+    TAG = "tag"
+    STASH = "stash"
+    OTHER = "other"
+
+
+@dataclass(frozen=True)
 class Commit:
     hash: str
     parents: list[str]
@@ -16,6 +25,7 @@ class Commit:
     committer_name: str
     committer_email: str
     commit_time: str
+    subject: str
     message: str
     #: (status letter, path); None when they could not be read.
     files: list[tuple[str, str]] | None = None
@@ -26,11 +36,13 @@ class Commit:
 @dataclass(frozen=True)
 class Ref:
     name: str
-    kind: str
+    kind: RefKind
     commit: str
+    #: Target ref name when this ref is symbolic.
+    alias_of: str = ""
 
 
-@dataclass
+@dataclass(frozen=True)
 class History:
     name: str
     path: Path

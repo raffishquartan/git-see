@@ -11,9 +11,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from git_see.model import Commit, History, Ref  # noqa: E402
+from git_see.model import Commit, History, Ref, RefKind  # noqa: E402
 from git_see.page import build_data, render  # noqa: E402
-from git_see.prs import PrResult  # noqa: E402
+from git_see.prs import PrResult, PrStatus  # noqa: E402
 from git_see.remote import Remote, Remotes  # noqa: E402
 
 COMMITS = 10_000
@@ -27,7 +27,7 @@ def build() -> History:
     hashes = [f"{random.getrandbits(160):040x}" for _ in range(COMMITS)]
     trunk = COMMITS // 2
     parents: list[list[str]] = [[] for _ in range(COMMITS)]
-    refs = [Ref("refs/heads/main", "branch", hashes[0])]
+    refs = [Ref("refs/heads/main", RefKind.BRANCH, hashes[0])]
     for i in range(trunk - 1):
         parents[i] = [hashes[i + 1]]
     per_branch = (COMMITS - trunk) // BRANCHES
@@ -37,7 +37,7 @@ def build() -> History:
         for i in range(start, start + per_branch - 1):
             parents[i] = [hashes[i + 1]]
         parents[start + per_branch - 1] = [hashes[fork]]
-        refs.append(Ref(f"refs/heads/feat/branch-{branch}", "branch", hashes[start]))
+        refs.append(Ref(f"refs/heads/feat/branch-{branch}", RefKind.BRANCH, hashes[start]))
     # Branch commits come first so every child precedes its parent.
     order = [*range(trunk, COMMITS), *range(trunk)]
     commits = [
@@ -50,6 +50,7 @@ def build() -> History:
             "A",
             "a@example.com",
             stamp,
+            HOSTILE if n == 0 else f"feat: change {i} with a plausible subject line",
             HOSTILE if n == 0 else f"feat: change {i} with a plausible subject line",
             [("M", f"src/module_{i % 50}/file_{i % 7}.py"), ("A", f"tests/test_{i % 90}.py")],
             2,
@@ -64,7 +65,7 @@ def main() -> None:
     data = build_data(
         history,
         Remotes(Remote("origin", "acme/fixture"), None),
-        PrResult("skipped", "synthetic fixture"),
+        PrResult(PrStatus.SKIPPED, "synthetic fixture"),
         pr_slug="acme/fixture",
         pushed={c.hash for c in history.commits},
         trunk=("refs/heads/main", history.head_commit or ""),

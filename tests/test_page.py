@@ -6,9 +6,9 @@ import json
 import re
 from pathlib import Path
 
-from git_see.model import Commit, History, Ref
+from git_see.model import Commit, History, Ref, RefKind
 from git_see.page import WEB, build_data, render
-from git_see.prs import PrResult, PullRequest
+from git_see.prs import PrResult, PrStatus, PullRequest
 from git_see.remote import Remote, Remotes
 
 HOSTILE = "</script><img src=x onerror=alert(1)> <!--\u2028 __DATA__"
@@ -16,8 +16,10 @@ BLOCK = r'<script id="data" type="application/json">(.*?)</script>'
 
 
 def history(message: str = HOSTILE) -> History:
-    commit = Commit("a" * 40, [], "A", "a@x", "t1", "C", "c@x", "t2", message, [("A", "f")], 1)
-    ref = Ref("refs/heads/main", "branch", commit.hash)
+    commit = Commit(
+        "a" * 40, [], "A", "a@x", "t1", "C", "c@x", "t2", message, message, [("A", "f")], 1
+    )
+    ref = Ref("refs/heads/main", RefKind.BRANCH, commit.hash)
     return History("tool", Path("/x/tool"), [commit], [ref], commit.hash, ref.name)
 
 
@@ -26,7 +28,7 @@ def make(pushed: bool = True) -> dict[str, object]:
     return build_data(
         history(),
         Remotes(Remote("origin", "acme/tool"), None),
-        PrResult("ok", items=[pr]),
+        PrResult(PrStatus.OK, items=[pr]),
         pr_slug="acme/tool",
         pushed={"a" * 40} if pushed else set(),
         trunk=("refs/heads/main", "a" * 40),
