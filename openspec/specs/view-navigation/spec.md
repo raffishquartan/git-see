@@ -40,11 +40,14 @@ The status bar SHALL offer a text box holding the filter (applied with Enter), a
 - **THEN** all history is shown and then the filtered history again, with the filter text unchanged
 
 ### Requirement: Jump to a ref
-A dropdown SHALL list branches, remote branches and tags; choosing one SHALL scroll its commit into view and mark the row. If the current view hides that commit, the view SHALL switch to all history first. Choosing the same ref again SHALL scroll to it again, and the status bar SHALL never cover the target.
+A dropdown labelled "jump to ..." SHALL list branches, remote branches and tags; choosing one SHALL
+select its commit, open its panel, mark the row and bring it into view. If the current view hides
+that commit, the view SHALL switch to all history first. Choosing the same ref again SHALL bring it
+into view again, and the status bar SHALL never cover the target.
 
 #### Scenario: Hidden tag
 - **WHEN** a filtered view does not contain the chosen tag
-- **THEN** the filter is turned off and the tagged row is scrolled into view
+- **THEN** the filter is turned off and the tagged row is selected and in view
 
 ### Requirement: Thread highlight
 Clicking a graph line or node SHALL thicken a thread, and clicking it again SHALL restore it, without selecting the row. Lines SHALL be clickable at least 8 px wide. In the default mode the thread is that branch's own line, from its tip or merging commit down to the commit where it forked. In ancestors mode it is every line reachable downwards from the click.
@@ -71,3 +74,24 @@ Every change of filter, filter on/off, view, thread, thread mode, selected commi
 #### Scenario: Stale URL
 - **WHEN** the URL names a commit or ref that is not in the page, or is malformed
 - **THEN** that part is ignored and the page still renders
+
+### Requirement: Selection stays in view
+When a filter, view, jump, parent choice or page load leaves the selected commit off screen, the
+page SHALL scroll to it. It SHALL NOT scroll when the row is already visible, on a graph line click
+or thread mode change, or instead of the position that Back and Forward restore.
+
+#### Scenario: Filter moves the selection
+- **WHEN** turning the filter off moves the selected row off screen
+- **THEN** the page scrolls to it
+
+#### Scenario: Following a thread
+- **WHEN** a graph line is clicked while the selected row is off screen
+- **THEN** the page does not scroll
+
+### Requirement: Single header row
+The repository name, filter box, buttons, jump box and generation time SHALL share one header row
+when the window is wide enough, with the filter box taking the spare width.
+
+#### Scenario: Wide window
+- **WHEN** the page is 1400 pixels wide
+- **THEN** those controls are on one row and the filter box is narrower than at 1800 pixels

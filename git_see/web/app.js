@@ -2,7 +2,8 @@
 // DOM, events and history. Repository text only ever reaches textContent.
 (function () {
   /* global layout, decorations, rowView, statusView, segmentPath, panelView, hitTest,
-     openPrHeads, viewState, owners, highlight, membership, threadTips, clearsThread */
+     openPrHeads, onScreen, shortHash, viewState, owners, highlight, membership, threadTips,
+     clearsThread */
   const GAP = 14;
   const HEIGHT = 22;
   const SVG = "http://www.w3.org/2000/svg";
@@ -125,14 +126,66 @@
     return line;
   }
 
-  function parentLine(parent) {
+  // A label and its value on one line.
+  function inline(label, value) {
+    const line = el("div", "field");
+    line.append(el("span", "label", label), " ", value);
+    return line;
+  }
+
+  function copyIcon() {
+    const icon = svgEl("svg", { class: "icon", viewBox: "0 0 16 16", width: 13, height: 13 });
+    icon.append(svgEl("path", { d: "M2.5 5.5h8v8h-8zM5.5 5.5v-3h8v8h-3" }));
+    return icon;
+  }
+
+  function copyButton(text, what) {
+    const button = el("button", "copy");
+    button.type = "button";
+    button.dataset.copy = text;
+    button.dataset.tip = `copy ${what}`;
+    button.setAttribute("aria-label", `copy ${what}`);
+    button.append(copyIcon());
+    return button;
+  }
+
+  async function copy(button) {
+    let told = "copied";
+    try {
+      await navigator.clipboard.writeText(button.dataset.copy);
+    } catch {
+      told = "copy failed";
+    }
+    button.dataset.tip = told;
+    button.classList.add("told");
+    clearTimeout(Number(button.dataset.timer));
+    button.dataset.timer = setTimeout(() => {
+      button.classList.remove("told");
+      button.dataset.tip = button.getAttribute("aria-label");
+    }, 1200);
+  }
+
+  function copyable(text, what, ...content) {
     const line = el("div", "item");
-    const go = el("button", "parent", parent.hash.slice(0, 12));
+    line.append(...content, copyButton(text, what));
+    return line;
+  }
+
+  function parentLine(parent) {
+    const short = shortHash(parent.hash);
+    const go = el("button", "parent", short);
     go.type = "button";
     go.dataset.hash = parent.hash;
-    line.append(go);
-    if (parent.url) line.append(anchor("link", "GitHub", parent.url));
+    go.dataset.tip = "click to go to this parent";
+    const line = copyable(short, "parent hash", go);
+    if (parent.url) line.append(" ", anchor("link", "GitHub", parent.url));
     return line;
+  }
+
+  function heading(shown) {
+    const title = el("span", "title", `#${shown.short}`);
+    title.dataset.tip = shown.hash;
+    return copyable(shown.short, "hash", title);
   }
 
   function renderPanel() {
@@ -144,17 +197,25 @@
     const shown = panelView(data, commit, byHash);
     const close = el("button", "close", "close (Esc)");
     close.type = "button";
-    const parts = [close];
+    const parts = [close, heading(shown)];
     if (shown.notice) parts.push(el("div", "warning", shown.notice));
-    parts.push(field("commit", el("code", "full", shown.hash)));
     if (shown.url) parts.push(anchor("link", "open commit on GitHub", shown.url));
     const pr = membership(data.commits, data.prs.items, trunkTip, commit.h);
-    if (pr) parts.push(field("pull request", anchor("link", `#${pr.n}`, pr.url)));
-    parts.push(field("author", el("div", "", shown.author), el("div", "", shown.authored)));
+    if (pr) parts.push(inline("pull request", anchor("link", `#${pr.n}`, pr.url)));
+    else parts.push(inline("pull request:", "not a PR"));
+    const { name, email } = shown.author;
+    parts.push(
+      field(
+        "author",
+        copyable(name, "author name", el("span", "", name)),
+        copyable(email, "author email", el("span", "", email)),
+      ),
+    );
+    if (shown.authored) parts.push(inline("authored", shown.authored));
+    parts.push(inline("committed", shown.committed));
     if (shown.committer) {
-      parts.push(field("committer", el("div", "", shown.committer), el("div", "", shown.committed)));
-    } else {
-      parts.push(field("committed", el("div", "", shown.committed)));
+      const { name: by, email: at } = shown.committer;
+      parts.push(field("committer", el("div", "", by), el("div", "", at)));
     }
     if (shown.refs.length) {
       parts.push(field("refs", ...shown.refs.map((r) => anchor("item link", r.label, r.url))));
@@ -206,10 +267,14 @@
     renderPanel();
   }
 
-  const scrollTo = (hash) => {
+  // Brings a commit's row into view; a row already on screen is left where it is.
+  function reveal(hash) {
     const line = view.elements.get(hash);
-    if (line) line.scrollIntoView({ block: "center" });
-  };
+    if (!line) return;
+    const top = document.querySelector("header").getBoundingClientRect().bottom;
+    if (onScreen(line.getBoundingClientRect(), top, window.innerHeight)) return;
+    line.scrollIntoView({ block: "center" });
+  }
 
   // Chrome drops rapid replaceState calls, so scroll positions are saved sparingly.
   const saveScroll = () => history.replaceState({ scroll: window.scrollY }, "", location.hash || "#");
@@ -218,22 +283,24 @@
     const url = viewState.serialise(next, data.initial);
     const changed = url !== viewState.serialise(state, data.initial);
     if (changed) saveScroll();
+    const rows = view.key;
     state = next;
     render();
+    if (view.key !== rows) reveal(state.sel);
     if (then) then();
     if (changed) history.pushState({ scroll: window.scrollY }, "", url);
   }
 
-  function restore() {
+  // `popped` is Back or Forward, which keep the scroll position they stored.
+  function restore(popped) {
     state = viewState.parse(location.hash, data.initial);
     render();
     // Back and Forward replace what is being typed, even while the box has focus.
     $("filter").value = state.f;
     if (history.state) window.scrollTo(window.scrollX, history.state.scroll);
-    else {
-      const ref = data.refs.find((r) => r.name === state.ref);
-      scrollTo(state.sel || (ref && ref.commit));
-    }
+    if (history.state && popped) return;
+    const ref = data.refs.find((r) => r.name === state.ref);
+    reveal(state.sel || (!history.state && ref && ref.commit));
   }
 
   function onLogClick(event) {
@@ -260,6 +327,8 @@
   }
 
   function onPanelClick(event) {
+    const button = event.target.closest(".copy");
+    if (button) copy(button);
     if (event.target.closest(".close")) navigate({ ...state, sel: "" });
     const parent = event.target.closest(".parent");
     if (!parent) return;
@@ -267,12 +336,12 @@
     if (!byHash.has(hash)) return;
     const next = { ...state, sel: hash };
     if (!view.elements.has(hash)) Object.assign(next, { off: true, lol: false });
-    navigate(next, () => scrollTo(hash));
+    navigate(next, () => reveal(hash));
   }
 
   function fillJump() {
     const select = $("jump");
-    select.append(new Option("jump to branch or tag...", ""));
+    select.append(new Option("jump to ...", ""));
     for (const [label, kind] of [["Branches", "branch"], ["Remote branches", "remote"], ["Tags", "tag"]]) {
       const group = el("optgroup");
       group.label = label;
@@ -286,10 +355,11 @@
 
   function renderStatus() {
     const shown = statusView(data);
-    const bar = $("status");
-    bar.append(el("span", "repo", shown.repo));
-    bar.append(el("span", "generated", "generated " + shown.generated));
-    for (const warning of shown.warnings) bar.append(el("span", "warning", "⚠ " + warning));
+    $("repo").textContent = shown.repo;
+    $("generated").textContent = "generated " + shown.generated;
+    for (const warning of shown.warnings) {
+      $("warnings").append(el("span", "warning", "⚠ " + warning));
+    }
     document.title = `${shown.repo} - git see ${shown.generated}`;
   }
 
@@ -302,7 +372,7 @@
   history.scrollRestoration = "manual";
   renderStatus();
   fillJump();
-  restore();
+  restore(false);
 
   let timer;
   window.addEventListener("scroll", () => {
@@ -311,7 +381,7 @@
   });
   window.addEventListener("popstate", () => {
     clearTimeout(timer);
-    restore();
+    restore(true);
   });
   $("log").addEventListener("click", onLogClick);
   $("panel").addEventListener("click", onPanelClick);
@@ -333,7 +403,7 @@
     event.target.value = "";
     const ref = data.refs.find((r) => r.name === name);
     if (!ref) return;
-    navigate(viewState.jump(data, state, name), () => scrollTo(ref.commit));
+    navigate(viewState.jump(data, state, name), () => reveal(ref.commit));
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && state.sel) navigate({ ...state, sel: "" });
