@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from git_see.gitdata import collect
-from git_see.remote import default_branch, find_remotes, on_remote, parse_url
+from git_see.remote import default_branch, find_remotes, on_remote, parse_url, reachable
 from tests.conftest import Repo
 
 
@@ -80,3 +80,15 @@ def test_default_branch_diverged_prefers_remote(repo: Repo) -> None:
         "refs/remotes/origin/main",
         other,
     )
+
+
+def test_reachability_prefers_the_chosen_remote(repo: Repo) -> None:
+    both = repo.commit("root")
+    repo.git("update-ref", "refs/remotes/origin/main", both)
+    theirs = repo.commit("theirs")
+    repo.git("update-ref", "refs/remotes/upstream/main", theirs)
+    assert reachable(repo.path, ["origin", "upstream"]) == {both: "origin", theirs: "upstream"}
+
+
+def test_shell_characters_in_an_ssh_host_are_not_resolved() -> None:
+    assert parse_url("git@$(id):acme/tool") is None

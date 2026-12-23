@@ -23,14 +23,17 @@ def history(message: str = HOSTILE) -> History:
     return History("tool", Path("/x/tool"), [commit], [ref], commit.hash, ref.name)
 
 
-def make(pushed: bool = True) -> dict[str, object]:
+def make(pushed: bool = True, **extra: str) -> dict[str, object]:
     pr = PullRequest(3, "u3", "t", "MERGED", None, "a" * 40, "h", "b" * 40, "main", False)
     return build_data(
         history(),
-        Remotes(Remote("origin", "acme/tool"), None),
+        Remotes(Remote("origin", "acme/tool"), Remote("upstream", "up/tool")),
         PrResult(PrStatus.OK, items=[pr]),
         pr_slug="acme/tool",
-        pushed={"a" * 40} if pushed else set(),
+        pushed={"a" * 40: "origin"} if pushed else {},
+        tags={"refs/tags/v1": "tagobject"},
+        initial_filter=extra.get("initial_filter", ""),
+        initial_lol=False,
         trunk=("refs/heads/main", "a" * 40),
         generated_at="2026-01-02T03:04:05+00:00",
     )
@@ -54,7 +57,7 @@ def test_data_round_trips_and_hostile_text_stays_inert() -> None:
 def test_commit_fields() -> None:
     commits = make(pushed=False)["commits"]
     assert isinstance(commits, list)
-    assert commits[0]["onRemote"] is False
+    assert commits[0]["on"] is None
     assert commits[0]["pr"] == {"n": 3, "url": "u3"}
     assert commits[0]["files"] == [("A", "f")]
 
@@ -78,3 +81,20 @@ def test_web_sources_avoid_unsafe_constructs() -> None:
         text = source.read_text()
         assert "innerHTML" not in text, source.name
         assert "style=" not in text, source.name
+
+
+def test_viewer_data() -> None:
+    data = make(initial_filter="feat/*")
+    assert data["initial"] == {"filter": "feat/*", "lol": False}
+    assert data["github"] == {
+        "base": "https://github.com/acme/tool",
+        "remotes": {
+            "origin": "https://github.com/acme/tool",
+            "upstream": "https://github.com/up/tool",
+        },
+        "reason": "",
+    }
+    assert data["pushedTags"] == []
+    commits = data["commits"]
+    assert isinstance(commits, list)
+    assert commits[0]["on"] == "origin"

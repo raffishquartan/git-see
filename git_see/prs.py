@@ -52,7 +52,7 @@ class GhError(Exception):
     """gh could not give an answer; the message is shown to the user."""
 
 
-def _gh(args: list[str], timeout: float) -> object:
+def _run(args: list[str], timeout: float) -> str:
     try:
         done = subprocess.run(
             ["gh", *args], capture_output=True, text=True, errors="replace", timeout=timeout
@@ -66,8 +66,13 @@ def _gh(args: list[str], timeout: float) -> object:
     if done.returncode != 0:
         lines = done.stderr.strip().splitlines()
         raise GhError(lines[0] if lines else f"gh exited with status {done.returncode}")
+    return done.stdout
+
+
+def _gh(args: list[str], timeout: float) -> object:
+    stdout = _run(args, timeout)
     try:
-        parsed: object = json.loads(done.stdout)
+        parsed: object = json.loads(stdout)
     except ValueError as error:
         raise GhError("unreadable output from gh") from error
     return parsed
@@ -140,10 +145,33 @@ def fetch(slug: str, limit: int = LIMIT, timeout: float = TIMEOUT) -> PrResult:
     return PrResult(PrStatus.OK, items=items)
 
 
+def pushed_tags(slug: str) -> dict[str, str]:
+    """Tag ref to object name on GitHub; empty when gh cannot say, so no tag is linked."""
+    path = f"repos/{slug}/git/matching-refs/tags"
+    args = ["api", "--hostname", "github.com", "--paginate", path]
+    args += ["--jq", ".[] | [.ref, .object.sha] | @tsv"]
+    try:
+        stdout = _run(args, TIMEOUT)
+    except GhError:
+        return {}
+    pairs = (line.split("\t") for line in stdout.splitlines())
+    return {pair[0]: pair[1] for pair in pairs if len(pair) == 2}
+
+
 def match(
-    commit: str, message: str, items: Iterable[PullRequest], base_url: str | None
+    commit: str,
+    message: str,
+    items: Iterable[PullRequest],
+    base_url: str | None,
+    *,
+    on_github: bool = True,
+    complete: bool = False,
 ) -> tuple[int, str] | None:
-    """(number, URL) of the pull request a commit merged, or None."""
+    """(number, URL) of the pull request a commit merged, or None.
+
+    A number read only from the message is trusted when the commit is on GitHub and no
+    complete list from gh contradicts it.
+    """
     by_number: dict[int, PullRequest] = {}
     for item in items:
         if item.merge_commit == commit:
@@ -151,9 +179,9 @@ def match(
         by_number[item.number] = item
     subject = message.split("\n", 1)[0]
     found = _MERGE.match(subject) or _SQUASH.search(subject)
-    if not found:
+    if not found or not on_github:
         return None
     number = int(found.group(1))
     if number in by_number:
         return number, by_number[number].url
-    return (number, f"{base_url}/pull/{number}") if base_url else None
+    return (number, f"{base_url}/pull/{number}") if base_url and not complete else None

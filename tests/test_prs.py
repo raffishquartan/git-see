@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from git_see.prs import GhError, PullRequest, fetch, match, pr_repository
+from git_see.prs import GhError, PullRequest, fetch, match, pr_repository, pushed_tags
 
 
 def fake_gh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str) -> None:
@@ -93,6 +93,16 @@ def test_match_merge_commit_first_then_message() -> None:
     assert match("c5", "Merge pull request #9 from a/b", [], None) is None
 
 
+def test_message_numbers_need_github_and_a_complete_list_to_agree() -> None:
+    base = "https://github.com/acme/tool"
+    merge = "Merge pull request #9 from a/b"
+    pr = PullRequest(7, "u7", "t", "MERGED", None, "c1", "h", "o", "main", False)
+    assert match("c2", merge, [pr], base, on_github=False) is None
+    assert match("c2", merge, [pr], base, complete=True) is None
+    assert match("c3", "x (#7)", [pr], base, on_github=False) is None
+    assert match("c1", "anything", [pr], base, on_github=False) == (7, "u7")
+
+
 def test_huge_number_is_ignored() -> None:
     assert match("c", "x (#" + "9" * 5000 + ")", [], "https://github.com/a/b") is None
 
@@ -107,3 +117,13 @@ def test_failed_parent_lookup_is_reported(tmp_path: Path, monkeypatch: pytest.Mo
     fake_gh(tmp_path, monkeypatch, "echo boom >&2; exit 1")
     with pytest.raises(GhError, match="boom"):
         pr_repository("me/tool", None, ask_gh=True)
+
+
+def test_pushed_tags(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_gh(tmp_path, monkeypatch, "printf 'refs/tags/v1\\taaa\\nrefs/tags/v2\\tbbb\\n'")
+    assert pushed_tags("acme/tool") == {"refs/tags/v1": "aaa", "refs/tags/v2": "bbb"}
+
+
+def test_pushed_tags_failure_links_none(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_gh(tmp_path, monkeypatch, "exit 1")
+    assert pushed_tags("acme/tool") == {}

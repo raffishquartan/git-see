@@ -12,6 +12,7 @@ from git_see.gitdata import run_git
 from git_see.model import History
 
 _SLUG = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_HOST = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]*$")
 _SCP = re.compile(r"^(?:[^/@]+@)?([^/:]+):(?!//)(.+)$")
 
 
@@ -30,7 +31,7 @@ class Remotes:
 
 def _ssh_hostname(host: str) -> str:
     """Resolve an alias from ~/.ssh/config; -G only prints configuration."""
-    if host.startswith("-"):
+    if not _HOST.match(host):
         return host
     try:
         done = subprocess.run(["ssh", "-G", host], capture_output=True, text=True, timeout=5)
@@ -71,6 +72,15 @@ def find_remotes(root: Path) -> Remotes:
     chosen = found.get("origin") or next(iter(found.values()), None)
     reason = "" if chosen else "no remote points at github.com"
     return Remotes(chosen, found.get("upstream"), reason)
+
+
+def reachable(root: Path, remotes: list[str]) -> dict[str, str]:
+    """Commit to the first of `remotes` whose tracking refs reach it."""
+    found: dict[str, str] = {}
+    for remote in remotes:
+        for commit in on_remote(root, remote):
+            found.setdefault(commit, remote)
+    return found
 
 
 def on_remote(root: Path, remote: str) -> set[str]:

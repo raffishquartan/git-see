@@ -9,11 +9,11 @@ from dataclasses import asdict
 from pathlib import Path
 
 from git_see.model import Commit, History
-from git_see.prs import PrResult, match
+from git_see.prs import PrResult, PrStatus, match
 from git_see.remote import Remotes
 
 WEB = Path(__file__).parent / "web"
-_SCRIPTS = ("layout.js", "view.js", "app.js")
+_SCRIPTS = ("layout.js", "filter.js", "state.js", "threads.js", "view.js", "app.js")
 _ESCAPES = {
     "<": "\\u003c",
     ">": "\\u003e",
@@ -24,9 +24,16 @@ _ESCAPES = {
 
 
 def _commit(
-    commit: Commit, pushed: set[str], prs: PrResult, pr_base: str | None
+    commit: Commit, pushed: dict[str, str], prs: PrResult, pr_base: str | None
 ) -> dict[str, object]:
-    found = match(commit.hash, commit.subject, prs.items, pr_base)
+    found = match(
+        commit.hash,
+        commit.subject,
+        prs.items,
+        pr_base,
+        on_github=commit.hash in pushed,
+        complete=prs.status is PrStatus.OK,
+    )
     return {
         "h": commit.hash,
         "p": commit.parents,
@@ -41,7 +48,7 @@ def _commit(
         "files": commit.files,
         "n": commit.file_count,
         "shallow": commit.shallow,
-        "onRemote": commit.hash in pushed,
+        "on": pushed.get(commit.hash),
         "pr": {"n": found[0], "url": found[1]} if found else None,
     }
 
@@ -52,12 +59,20 @@ def build_data(
     prs: PrResult,
     *,
     pr_slug: str | None,
-    pushed: set[str],
+    pushed: dict[str, str],
+    tags: dict[str, str],
+    initial_filter: str,
+    initial_lol: bool,
     trunk: tuple[str, str] | None,
     generated_at: str,
 ) -> dict[str, object]:
     pr_base = f"https://github.com/{pr_slug}" if pr_slug else None
     chosen = remotes.chosen
+    urls = {
+        remote.name: f"https://github.com/{remote.slug}"
+        for remote in (chosen, remotes.upstream)
+        if remote
+    }
     return {
         "repo": history.name,
         "generatedAt": generated_at,
@@ -66,7 +81,7 @@ def build_data(
         "refs": [asdict(ref) for ref in history.refs],
         "github": {
             "base": f"https://github.com/{chosen.slug}" if chosen else None,
-            "remote": chosen.name if chosen else None,
+            "remotes": urls,
             "reason": remotes.reason,
         },
         "prs": {
@@ -90,6 +105,8 @@ def build_data(
             ],
         },
         "filesAvailable": history.files_available,
+        "initial": {"filter": initial_filter, "lol": initial_lol},
+        "pushedTags": [r.name for r in history.refs if tags.get(r.name) == r.object],
         "commits": [_commit(c, pushed, prs, pr_base) for c in history.commits],
     }
 

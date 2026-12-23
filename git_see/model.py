@@ -40,6 +40,8 @@ class Ref:
     commit: str
     #: Target ref name when this ref is symbolic.
     alias_of: str = ""
+    #: The ref's own object, which differs from `commit` for annotated tags.
+    object: str = ""
 
 
 @dataclass(frozen=True)
