@@ -2,7 +2,8 @@
 // DOM, events and history. Repository text only ever reaches textContent.
 (function () {
   /* global layout, decorations, rowView, statusView, segmentPath, panelView, hitTest,
-     openPrHeads, viewState, owners, highlight, membership, threadTips, clearsThread */
+     openPrHeads, onScreen, shortHash, viewState, owners, highlight, membership, threadTips,
+     clearsThread */
   const GAP = 14;
   const HEIGHT = 22;
   const SVG = "http://www.w3.org/2000/svg";
@@ -157,7 +158,8 @@
     }
     button.dataset.tip = told;
     button.classList.add("told");
-    setTimeout(() => {
+    clearTimeout(Number(button.dataset.timer));
+    button.dataset.timer = setTimeout(() => {
       button.classList.remove("told");
       button.dataset.tip = button.getAttribute("aria-label");
     }, 1200);

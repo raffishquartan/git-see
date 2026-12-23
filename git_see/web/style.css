@@ -131,5 +131,8 @@ span.label { margin-right: 2px; }
 }
 [data-tip]:hover::after, .told::after { display: block; }
 .told::after { animation: none; }
+/* In the panel a tooltip hangs from the start of its line, so the panel's edge cannot clip it. */
+.item { position: relative; }
+.item [data-tip] { position: static; }
 @keyframes tip { from { visibility: hidden; } to { visibility: visible; } }
 .parent { line-height: 17px; }
