@@ -1,0 +1,107 @@
+from __future__ import annotations
+
+import subprocess
+import webbrowser
+from pathlib import Path
+
+import pytest
+
+from git_see.cli import main
+from tests.conftest import Repo
+
+LAUNCHER = Path(__file__).resolve().parent.parent / "bin" / "git-see"
+
+
+@pytest.fixture(autouse=True)
+def cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    return tmp_path / "cache" / "git-see"
+
+
+@pytest.fixture
+def opened(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    urls: list[str] = []
+
+    def record(url: str) -> bool:
+        urls.append(url)
+        return True
+
+    monkeypatch.setattr(webbrowser, "open", record)
+    return urls
+
+
+def run_in(repo: Repo, monkeypatch: pytest.MonkeyPatch, *args: str) -> int:
+    monkeypatch.chdir(repo.path)
+    return main(list(args))
+
+
+def test_writes_and_opens(
+    repo: Repo,
+    monkeypatch: pytest.MonkeyPatch,
+    opened: list[str],
+    cache: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repo.commit("root")
+    assert run_in(repo, monkeypatch, "--offline") == 0
+    (page,) = cache.glob("project-*.html")
+    assert capsys.readouterr().out.strip() == str(page)
+    assert opened == [page.as_uri()]
+
+
+def test_no_open(repo: Repo, monkeypatch: pytest.MonkeyPatch, opened: list[str]) -> None:
+    repo.commit("root")
+    assert run_in(repo, monkeypatch, "--offline", "--no-open") == 0
+    assert opened == []
+
+
+def test_browser_failure_is_not_fatal(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo.commit("root")
+    monkeypatch.setattr(webbrowser, "open", lambda url: False)
+    assert run_in(repo, monkeypatch, "--offline") == 0
+    assert "could not open a browser" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("args", [["--nope"], ["main"]])
+def test_usage_errors(args: list[str]) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        main(args)
+    assert exit_info.value.code == 2
+
+
+def test_not_a_repository(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert main(["--offline"]) == 1
+    assert capsys.readouterr().err.startswith("git see: ")
+
+
+def test_unwritable_cache(
+    repo: Repo,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repo.commit("root")
+    (tmp_path / "file").write_text("")
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "file"))
+    assert run_in(repo, monkeypatch, "--offline", "--no-open") == 1
+    assert "cannot write" in capsys.readouterr().err
+
+
+def test_git_runs_the_launcher_through_a_symlink(repo: Repo, tmp_path: Path) -> None:
+    repo.commit("root")
+    links = tmp_path / "links"
+    links.mkdir()
+    (links / "git-see").symlink_to(LAUNCHER)
+    done = subprocess.run(
+        ["sh", "-c", f'PATH="{links}:$PATH" git see --offline --no-open'],
+        cwd=repo.path,
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip().endswith(".html")

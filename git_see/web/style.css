@@ -1,0 +1,65 @@
+:root {
+  --bg: #fdf6e3;
+  --fg: #073642;
+  --muted: #586e75;
+  --hash: #b58900;
+  --bar: #eee8d5;
+  --warn: #cb4b16;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/22px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 6px 12px;
+  background: var(--bar);
+  border-bottom: 1px solid #d5cfbd;
+}
+.repo { font-weight: bold; }
+.generated { color: var(--muted); }
+.warning {
+  background: var(--warn);
+  color: #fff;
+  border-radius: 4px;
+  padding: 0 8px;
+}
+main { padding: 4px 8px; overflow-x: auto; }
+.row {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  white-space: pre;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 22px;
+}
+.graph { flex: none; height: 22px; margin-right: 6px; fill: none; stroke-width: 1.6; }
+.hash { color: var(--hash); margin-right: 8px; }
+.ref {
+  border: 1px solid;
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-right: 6px;
+  line-height: 17px;
+}
+.ref-head { color: #2aa198; font-weight: bold; }
+.ref-branch { color: #859900; }
+.ref-remote { color: #dc322f; }
+.ref-tag { color: #b58900; }
+.ref-stash, .ref-other { color: #6c71c4; }
+.c0 { stroke: #657b83; }
+.c1 { stroke: #dc322f; }
+.c2 { stroke: #268bd2; }
+.c3 { stroke: #859900; }
+.c4 { stroke: #d33682; }
+.c5 { stroke: #2aa198; }
+.node { fill: var(--fg); stroke: none; }
+.stub { stroke-dasharray: 2 2; }

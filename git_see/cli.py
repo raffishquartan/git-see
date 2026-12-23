@@ -1,0 +1,75 @@
+"""The `git see` command."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+import webbrowser
+from datetime import datetime
+from pathlib import Path
+
+from git_see.cache import cache_dir, prune, write_page
+from git_see.gitdata import GitError, collect
+from git_see.page import build_data, render
+from git_see.prs import PrResult, fetch, pr_repository
+from git_see.remote import Remotes, default_branch, find_remotes, on_remote
+
+
+def _parse(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="git see",
+        description="Show this repository's history (git lola) as a web page.",
+        allow_abbrev=False,
+    )
+    parser.add_argument("--offline", action="store_true", help="do not call gh")
+    parser.add_argument("--no-open", action="store_true", help="write the page, do not open it")
+    return parser.parse_args(argv)
+
+
+def _pull_requests(remotes: Remotes, offline: bool) -> tuple[PrResult, str | None]:
+    if remotes.chosen is None:
+        return PrResult("no-remote", remotes.reason), None
+    upstream = remotes.upstream.slug if remotes.upstream else None
+    slug = pr_repository(remotes.chosen.slug, upstream, ask_gh=not offline)
+    if offline:
+        return PrResult("skipped", "--offline was given"), slug
+    return fetch(slug), slug
+
+
+def _generate(offline: bool) -> Path:
+    history = collect(Path.cwd())
+    remotes = find_remotes(history.path)
+    prs, pr_slug = _pull_requests(remotes, offline)
+    if prs.status == "unavailable":
+        print(f"git see: gh not used: {prs.reason}", file=sys.stderr)
+    name = remotes.chosen.name if remotes.chosen else None
+    data = build_data(
+        history,
+        remotes,
+        prs,
+        pr_slug=pr_slug,
+        pushed=on_remote(history.path, name) if name else set(),
+        trunk=default_branch(history.path, history, name),
+        generated_at=datetime.now().astimezone().isoformat(timespec="seconds"),
+    )
+    directory = cache_dir()
+    page = write_page(directory, history.name, str(history.path), render(data))
+    prune(directory, time.time())
+    return page
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parse(sys.argv[1:] if argv is None else argv)
+    try:
+        page = _generate(args.offline)
+    except GitError as error:
+        print(f"git see: {error}", file=sys.stderr)
+        return 1
+    except OSError as error:
+        print(f"git see: cannot write the page: {error}", file=sys.stderr)
+        return 1
+    print(page)
+    if not args.no_open and not webbrowser.open(page.as_uri()):
+        print("git see: could not open a browser; open the path above", file=sys.stderr)
+    return 0
