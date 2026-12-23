@@ -73,8 +73,10 @@
     const prefix = `refs/remotes/${remote}/`;
     if (ref.kind === "tag") {
       const name = ref.name.slice("refs/tags/".length);
-      const pushed = base && data.pushedTags.includes(ref.name);
-      return { label: "tag: " + name, url: pushed ? `${base}/releases/tag/${encodePath(name)}` : null };
+      // Tags were confirmed on the chosen repository only.
+      const pushed = base && data.github.base && data.pushedTags.includes(ref.name);
+      const url = pushed ? `${data.github.base}/releases/tag/${encodePath(name)}` : null;
+      return { label: "tag: " + name, url };
     }
     const branch = base && ref.name.startsWith(prefix) ? ref.name.slice(prefix.length) : null;
     return { label: refLabel(ref), url: branch ? `${base}/tree/${encodePath(branch)}` : null };

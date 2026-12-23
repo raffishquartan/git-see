@@ -44,7 +44,10 @@ def _glob(pattern: str) -> re.Pattern[str]:
         else:
             out.append(re.escape(char))
         i += 1
-    return re.compile("".join(out), re.S)
+    try:
+        return re.compile("".join(out), re.S)
+    except re.error:  # e.g. a reversed range; the shell matches nothing with it
+        return re.compile(r"(?!)")
 
 
 class _Index:

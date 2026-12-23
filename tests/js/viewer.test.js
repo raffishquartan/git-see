@@ -244,3 +244,8 @@ test("open pull requests are marked at their head commit", () => {
   ];
   assert.deepStrictEqual([...openPrHeads(items)], [["c2", { n: 2, url: "u2" }]]);
 });
+
+test("a tag on an upstream-only commit is not linked there", () => {
+  const view = panelView(data, { ...commit, on: "upstream" }, onRemote);
+  assert.strictEqual(view.refs.find((r) => r.label === "tag: v1").url, "https://github.com/a/b/releases/tag/v1");
+});

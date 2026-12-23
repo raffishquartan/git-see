@@ -18,12 +18,18 @@
         let body = pattern.slice(i + 1, end);
         const negate = body[0] === "!" || body[0] === "^";
         if (negate) body = body.slice(1);
+        if (!body) return /(?!)/; // "[!]" matches nothing in the shell
         out += `[${negate ? "^" : ""}${body.replace(/[\\[]/g, "\\$&")}]`;
         i = end;
       } else if (char === "\\" && i + 1 < pattern.length) out += literal(pattern[++i]);
       else out += literal(char);
     }
-    return new RegExp(`^${out}$`, "s");
+    try {
+      return new RegExp(`^${out}$`, "s");
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return /(?!)/; // e.g. a reversed range; the shell matches nothing with it
+    }
   }
 
   function parentMap(data) {

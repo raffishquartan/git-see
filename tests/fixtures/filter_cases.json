@@ -54,7 +54,9 @@
     { "args": ["*hidden*"], "error": "*hidden*" },
     { "args": ["main", "nope"], "error": "nope" },
     { "args": ["v*"], "error": "v*" },
-    { "args": ["HEAD~9"], "error": "HEAD~9" }
+    { "args": ["HEAD~9"], "error": "HEAD~9" },
+    { "args": ["feat/[z-a]"], "error": "feat/[z-a]" },
+    { "args": ["[!]*"], "error": "[!]*" }
   ],
   "unsupported": ["main..release", "HEAD@{1}", "main^{}", ":/c3"]
 }

@@ -223,6 +223,8 @@
   function restore() {
     state = viewState.parse(location.hash, data.initial);
     render();
+    // Back and Forward replace what is being typed, even while the box has focus.
+    $("filter").value = state.f;
     if (history.state) window.scrollTo(window.scrollX, history.state.scroll);
     else {
       const ref = data.refs.find((r) => r.name === state.ref);
