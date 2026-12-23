@@ -5,13 +5,17 @@ opens it in the browser.
 
 ## Install
 
-Needs Python 3.9+ and git. `gh`, signed in, is optional and adds pull request data.
+Needs macOS or Linux, Python 3.9+ and git. `gh`, signed in, is optional and adds pull request data.
 
 ```sh
-ln -s "$PWD/bin/git-see" ~/.local/bin/git-see   # run from this repository
+uv tool install git-see     # or: pipx install git-see
 ```
 
 Check: `git see -h` prints the usage. (`git see --help` does not work: git looks for a man page.)
+
+Upgrade with `uv tool upgrade git-see` (or `pipx upgrade git-see`).
+
+If `~/.local/bin/git-see` is a link to a checkout of this project, remove it before installing.
 
 ## Use
 
@@ -56,7 +60,8 @@ last `git fetch`. The only network calls are `gh`, for pull requests and pushed 
 
 | Message | Fix |
 |---|---|
-| `git: 'see' is not a git command` | `~/.local/bin` is not on `PATH`, or the link is missing |
+| `git: 'see' is not a git command` | install it, and check `~/.local/bin` is on `PATH` |
+| `Executable already exists: git-see` | remove the old `~/.local/bin/git-see` link, then install again |
 | `not a git repository` | run inside a repository |
 | `this repository has no commits` | make a commit first |
 | `no branch/ref matches: X` | check the name (`git branch -a`, `git tag`) |
@@ -68,8 +73,3 @@ last `git fetch`. The only network calls are `gh`, for pull requests and pushed 
 | `File lists unavailable in this clone` | a partial clone lacks the objects; `git fetch --refetch` |
 | `cannot write the page` | check permissions on the cache directory |
 | `could not open a browser` | open the printed path |
-
-## Development
-
-`scripts/check.sh` runs ruff, mypy, pytest and `node --test` (needs `uv` and `node`).
-`uv run python scripts/fixture_page.py out.html` writes a 10,000-commit page for load testing.
