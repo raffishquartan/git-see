@@ -69,8 +69,7 @@
     return base && base.startsWith("https://github.com/") ? base : null;
   }
 
-  function panelRef(data, ref, base, remote) {
-    const prefix = `refs/remotes/${remote}/`;
+  function panelRef(data, ref, base) {
     if (ref.kind === "tag") {
       const name = ref.name.slice("refs/tags/".length);
       // Tags were confirmed on the chosen repository only.
@@ -78,8 +77,10 @@
       const url = pushed ? `${data.github.base}/releases/tag/${encodePath(name)}` : null;
       return { label: "tag: " + name, url };
     }
-    const branch = base && ref.name.startsWith(prefix) ? ref.name.slice(prefix.length) : null;
-    return { label: refLabel(ref), url: branch ? `${base}/tree/${encodePath(branch)}` : null };
+    // A remote branch links to its own repository.
+    const [, remote, branch] = ref.name.match(/^refs\/remotes\/([^/]+)\/(.+)$/) || [];
+    const own = base && remote ? baseOf(data, { on: remote }) : null;
+    return { label: refLabel(ref), url: own ? `${own}/tree/${encodePath(branch)}` : null };
   }
 
   function panelView(data, commit, byHash) {
@@ -110,26 +111,51 @@
       filesNote,
       refs: data.refs
         .filter((r) => r.commit === commit.h && !r.alias_of)
-        .map((r) => panelRef(data, r, base, commit.on)),
+        .map((r) => panelRef(data, r, base)),
     };
+  }
+
+  function distanceToSegment(x, y, ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const length = dx * dx + dy * dy;
+    const t = length ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length)) : 0;
+    return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+  }
+
+  // Distance to the curve segmentPath draws, measured along a polyline through it.
+  function distanceToCurve(x, y, segment, gap, height) {
+    const x1 = gap / 2 + segment.from * gap;
+    const x2 = gap / 2 + segment.to * gap;
+    const y1 = segment.half === "top" ? 0 : height / 2;
+    const y2 = y1 + height / 2;
+    const mid = (y1 + y2) / 2;
+    const point = (t) => {
+      const u = 1 - t;
+      return [
+        x1 * (u ** 3 + 3 * u * u * t) + x2 * (3 * u * t * t + t ** 3),
+        y1 * u ** 3 + mid * 3 * u * t + y2 * t ** 3,
+      ];
+    };
+    let best = Infinity;
+    let from = point(0);
+    for (let step = 1; step <= 24; step++) {
+      const to = point(step / 24);
+      best = Math.min(best, distanceToSegment(x, y, ...from, ...to));
+      from = to;
+    }
+    return best;
   }
 
   // What a click at (x, y) inside a row's graph means: a node, a line, or nothing.
   function hitTest(row, hash, x, y, gap, height) {
-    const middle = height / 2;
-    const column = (i) => gap / 2 + i * gap;
-    if (Math.abs(x - column(row.col)) <= 5 && Math.abs(y - middle) <= 5) {
+    if (Math.hypot(x - gap / 2 - row.col * gap, y - height / 2) <= 5) {
       return { child: hash, parent: null };
     }
     let best = null;
     let nearest = 5;
     for (const segment of row.segments) {
-      const top = segment.half === "top";
-      if (top !== y < middle) continue;
-      const t = (y - (top ? 0 : middle)) / middle;
-      const eased = t * t * (3 - 2 * t);
-      const at = column(segment.from) + (column(segment.to) - column(segment.from)) * eased;
-      const distance = Math.abs(x - at);
+      const distance = distanceToCurve(x, y, segment, gap, height);
       if (distance <= nearest) {
         nearest = distance;
         best = segment;

@@ -87,37 +87,68 @@
 
   // {n, url} of the earliest pull request that brought `hash` in, or null.
   function membership(commits, items, trunkTip, hash) {
-    const at = new Map(commits.map((c, i) => [c.h, i]));
-    if (!at.has(hash)) return null;
-    const limit = at.get(hash);
-    if (commits[limit].pr) return commits[limit].pr;
-    // Ancestors come later in the list, so nothing past the target row can lead to it.
-    const reaches = (start) => {
-      const seen = new Set();
-      const queue = [start];
-      while (queue.length) {
-        const h = queue.pop();
-        const i = at.get(h);
-        if (h === hash) return true;
-        if (i === undefined || i > limit || seen.has(h)) continue;
-        seen.add(h);
-        queue.push(...commits[i].p);
-      }
-      return false;
-    };
-    for (let i = limit - 1; i >= 0; i--) {
-      const merge = commits[i];
-      if (merge.pr && merge.p.length > 1 && reaches(merge.p[1]) && !reaches(merge.p[0])) {
-        return merge.pr;
-      }
+    const index = commits.findIndex((c) => c.h === hash);
+    if (index < 0) return null;
+    if (commits[index].pr) return commits[index].pr;
+    // Every commit that reaches the target, found in one pass: parents come later in the list.
+    const reaching = new Set([hash]);
+    for (let i = index - 1; i >= 0; i--) {
+      if (commits[i].p.some((p) => reaching.has(p))) reaching.add(commits[i].h);
     }
-    const open = items.find(
-      (p) => p.state === "OPEN" && reaches(p.headCommit) && !reaches(trunkTip),
-    );
+    for (let i = index - 1; i >= 0; i--) {
+      const { pr, p } = commits[i];
+      if (pr && p.length > 1 && reaching.has(p[1]) && !reaching.has(p[0])) return pr;
+    }
+    if (reaching.has(trunkTip)) return null;
+    // Of stacked open requests, the lowest one (its head is furthest down the list).
+    const row = new Map(commits.map((c, i) => [c.h, i]));
+    const open = items
+      .filter((p) => p.state === "OPEN" && reaching.has(p.headCommit))
+      .sort((a, b) => row.get(b.headCommit) - row.get(a.headCommit))[0];
     return open ? { n: open.number, url: open.url } : null;
   }
 
-  const api = { owners, highlight, membership };
+  // Branch tips that may own a line. Tags do not, and of the copies of one branch
+  // (local and remote) only those no other copy already contains.
+  function threadTips(commits, refs) {
+    const parents = new Map(commits.map((c) => [c.h, c.p]));
+    const contains = (tip, other) => {
+      const seen = new Set();
+      const queue = [tip];
+      while (queue.length) {
+        const at = queue.pop();
+        if (at === other) return true;
+        if (seen.has(at) || !parents.has(at)) continue;
+        seen.add(at);
+        queue.push(...parents.get(at));
+      }
+      return false;
+    };
+    const branches = new Map();
+    for (const ref of refs) {
+      if ((ref.kind !== "branch" && ref.kind !== "remote") || ref.alias_of) continue;
+      const name = ref.name.replace(/^refs\/(heads|remotes\/[^/]+)\//, "");
+      if (!branches.has(name)) branches.set(name, new Set());
+      branches.get(name).add(ref.commit);
+    }
+    const tips = new Set();
+    for (const copies of branches.values()) {
+      for (const tip of copies) {
+        if (![...copies].some((other) => other !== tip && contains(other, tip))) tips.add(tip);
+      }
+    }
+    return [...tips];
+  }
+
+  // Whether this click undoes the current highlight. `current` and `next` are URL values.
+  function clearsThread(edges, click, all, current, next) {
+    if (current === next) return true;
+    if (all || !current) return false;
+    if (click.parent) return edges.has(edge(click.child, click.parent));
+    return [...edges].some((e) => e.startsWith(`${click.child}>`));
+  }
+
+  const api = { owners, highlight, membership, threadTips, clearsThread };
   if (typeof module !== "undefined") module.exports = api;
   else Object.assign(root, api);
 })(this);

@@ -11,7 +11,7 @@ from collections.abc import Iterable
 
 from git_see.model import History
 
-_UNSUPPORTED = re.compile(r"\.\.|@\{|\^\{|^:")
+_UNSUPPORTED = re.compile(r"\.\.|@\{|\^\{|^:|\[\[[:=.]")
 _SUFFIX = re.compile(r"^(.*?)((?:[~^][0-9]*)*)$")
 _STEP = re.compile(r"([~^])([0-9]*)")
 _HEX = re.compile(r"^[0-9a-f]{4,40}$")

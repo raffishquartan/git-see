@@ -52,7 +52,7 @@ class GhError(Exception):
     """gh could not give an answer; the message is shown to the user."""
 
 
-def _gh(args: list[str], timeout: float) -> object:
+def _run(args: list[str], timeout: float) -> str:
     try:
         done = subprocess.run(
             ["gh", *args], capture_output=True, text=True, errors="replace", timeout=timeout
@@ -66,8 +66,13 @@ def _gh(args: list[str], timeout: float) -> object:
     if done.returncode != 0:
         lines = done.stderr.strip().splitlines()
         raise GhError(lines[0] if lines else f"gh exited with status {done.returncode}")
+    return done.stdout
+
+
+def _gh(args: list[str], timeout: float) -> object:
+    stdout = _run(args, timeout)
     try:
-        parsed: object = json.loads(done.stdout)
+        parsed: object = json.loads(stdout)
     except ValueError as error:
         raise GhError("unreadable output from gh") from error
     return parsed
@@ -143,17 +148,13 @@ def fetch(slug: str, limit: int = LIMIT, timeout: float = TIMEOUT) -> PrResult:
 def pushed_tags(slug: str) -> dict[str, str]:
     """Tag ref to object name on GitHub; empty when gh cannot say, so no tag is linked."""
     path = f"repos/{slug}/git/matching-refs/tags"
-    args = ["gh", "api", "--hostname", "github.com", "--paginate", path]
+    args = ["api", "--hostname", "github.com", "--paginate", path]
     args += ["--jq", ".[] | [.ref, .object.sha] | @tsv"]
     try:
-        done = subprocess.run(
-            args, capture_output=True, text=True, errors="replace", timeout=TIMEOUT
-        )
-    except (OSError, subprocess.TimeoutExpired):
+        stdout = _run(args, TIMEOUT)
+    except GhError:
         return {}
-    if done.returncode != 0:
-        return {}
-    pairs = (line.split("\t") for line in done.stdout.splitlines())
+    pairs = (line.split("\t") for line in stdout.splitlines())
     return {pair[0]: pair[1] for pair in pairs if len(pair) == 2}
 
 

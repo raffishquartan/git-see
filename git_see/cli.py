@@ -29,7 +29,7 @@ def _parse(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--lol", action="store_true", help="start on the current branch only")
     parser.add_argument("--offline", action="store_true", help="do not call gh")
     parser.add_argument("--no-open", action="store_true", help="write the page, do not open it")
-    return parser.parse_args(argv)
+    return parser.parse_intermixed_args(argv)
 
 
 def _pull_requests(remotes: Remotes, offline: bool) -> tuple[PrResult, str | None]:
@@ -44,6 +44,10 @@ def _pull_requests(remotes: Remotes, offline: bool) -> tuple[PrResult, str | Non
     except GhError as error:
         return PrResult(PrStatus.UNAVAILABLE, str(error)), remotes.chosen.slug
     return fetch(slug), slug
+
+
+def _gh_answered(prs: PrResult) -> bool:
+    return prs.status in (PrStatus.OK, PrStatus.TRUNCATED)
 
 
 def _generate(filters: list[str], lol: bool, offline: bool) -> Path:
@@ -64,7 +68,7 @@ def _generate(filters: list[str], lol: bool, offline: bool) -> Path:
         prs,
         pr_slug=pr_slug,
         pushed=reachable(history.path, names),
-        tags=pushed_tags(remotes.chosen.slug) if remotes.chosen and not offline else {},
+        tags=pushed_tags(remotes.chosen.slug) if remotes.chosen and _gh_answered(prs) else {},
         initial_filter=" ".join(filters),
         initial_lol=lol,
         trunk=default_branch(history.path, history, name),

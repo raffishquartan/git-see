@@ -2,7 +2,7 @@
 // `git lolf` matching in the browser. Mirrors git_see/filters.py; both run
 // tests/fixtures/filter_cases.json.
 (function (root) {
-  const UNSUPPORTED = /\.\.|@\{|\^\{|^:/;
+  const UNSUPPORTED = /\.\.|@\{|\^\{|^:|\[\[[:=.]/;
   const SUFFIX = /^(.*?)((?:[~^][0-9]*)*)$/;
 
   // A shell `case` pattern, where * also matches "/".

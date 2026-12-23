@@ -5,7 +5,7 @@ const table = require("../fixtures/filter_cases.json");
 const { select, ancestors } = require("../../git_see/web/filter.js");
 const state = require("../../git_see/web/state.js");
 const { layout } = require("../../git_see/web/layout.js");
-const { owners, highlight, membership } = require("../../git_see/web/threads.js");
+const { owners, highlight, membership, threadTips, clearsThread } = require("../../git_see/web/threads.js");
 const { panelView, hitTest, openPrHeads } = require("../../git_see/web/view.js");
 
 const hashOf = (name) => `${name.slice(1).padStart(4, "0")}`.padEnd(40, "a");
@@ -248,4 +248,57 @@ test("open pull requests are marked at their head commit", () => {
 test("a tag on an upstream-only commit is not linked there", () => {
   const view = panelView(data, { ...commit, on: "upstream" }, onRemote);
   assert.strictEqual(view.refs.find((r) => r.label === "tag: v1").url, "https://github.com/a/b/releases/tag/v1");
+});
+
+test("a lagging remote branch or a tag does not cut a line short", () => {
+  const history = [c("f4", "f3"), c("f3", "f2"), c("f2", "f1"), c("f1", "m1"), c("m1")];
+  const refs = [
+    { name: "refs/heads/feat", kind: "branch", commit: "f4" },
+    { name: "refs/remotes/origin/feat", kind: "remote", commit: "f2" },
+    { name: "refs/tags/mid", kind: "tag", commit: "f1" },
+  ];
+  assert.deepStrictEqual(threadTips(history, refs), ["f4"]);
+  const owned = owners(history, "m1", threadTips(history, refs));
+  assert.strictEqual(highlight(history, owned, { child: "f4", parent: "f3" }).size, 4);
+});
+
+test("differently named stacked branches keep their own tips", () => {
+  const refs = ["b2", "a2"].map((commit, i) => ({ name: `refs/heads/x${i}`, kind: "branch", commit }));
+  assert.deepStrictEqual(threadTips(graph, refs).sort(), ["a2", "b2"]);
+});
+
+test("clicking anywhere on a thick line clears it, except in ancestors mode", () => {
+  const edges = new Set(["a2>a1", "a1>t1"]);
+  assert.ok(clearsThread(edges, { child: "a1", parent: "t1" }, false, "a2..a1", "a1..t1"));
+  assert.ok(clearsThread(edges, { child: "a1", parent: null }, false, "a2..a1", "a1"));
+  assert.ok(!clearsThread(edges, { child: "b2", parent: "b1" }, false, "a2..a1", "b2..b1"));
+  assert.ok(!clearsThread(edges, { child: "a1", parent: "t1" }, true, "a2..a1", "a1..t1"));
+  assert.ok(clearsThread(edges, { child: "a1", parent: "t1" }, true, "a1..t1", "a1..t1"));
+});
+
+test("stacked open pull requests: the lower one wins", () => {
+  const items = [
+    { number: 11, url: "u11", state: "OPEN", headCommit: "b2" },
+    { number: 10, url: "u10", state: "OPEN", headCommit: "a2" },
+  ];
+  assert.deepStrictEqual(membership(graph, items, "m2", "a1"), { n: 10, url: "u10" });
+});
+
+test("a line spanning several columns can be clicked along its whole curve", () => {
+  const row = { col: 0, segments: [{ half: "bottom", from: 0, to: 6, edges: ["a>b"] }] };
+  const [x0, x3, y0, y3, mid] = [7, 91, 11, 22, 16.5];
+  for (let t = 0.1; t < 1; t += 0.1) {
+    const u = 1 - t;
+    const x = x0 * (u ** 3 + 3 * u * u * t) + x3 * (3 * u * t * t + t ** 3);
+    const y = y0 * u ** 3 + mid * 3 * u * t + y3 * t ** 3;
+    assert.ok(hitTest(row, "h", x, y - 3, 14, 22), `missed at t=${t.toFixed(1)}`);
+  }
+});
+
+test("a remote branch links to its own repository", () => {
+  const both = {
+    ...data,
+    refs: [{ name: "refs/remotes/upstream/main", kind: "remote", commit: "c2" }],
+  };
+  assert.strictEqual(panelView(both, commit, onRemote).refs[0].url, "https://github.com/u/b/tree/main");
 });

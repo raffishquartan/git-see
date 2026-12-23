@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from git_see.cli import main
+from git_see.prs import PrResult, PrStatus
 from tests.conftest import Repo
 
 LAUNCHER = Path(__file__).resolve().parent.parent / "bin" / "git-see"
@@ -145,3 +146,27 @@ def test_lol_needs_a_head(
     repo.git("checkout", "-q", "--orphan", "feat/new")
     assert run_in(repo, monkeypatch, "--offline", "--no-open", "--lol") == 1
     assert "HEAD has no commit" in capsys.readouterr().err
+
+
+def test_filters_may_follow_an_option(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, cache: Path
+) -> None:
+    repo.commit("root")
+    assert run_in(repo, monkeypatch, "--offline", "main", "--no-open", "HEAD") == 0
+
+
+def test_no_tag_lookup_after_gh_failed(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, cache: Path
+) -> None:
+    repo.commit("root")
+    repo.git("remote", "add", "origin", "https://github.com/acme/tool")
+
+    def fail(*args: object) -> None:
+        raise AssertionError("tags looked up")
+
+    monkeypatch.setattr("git_see.cli.pr_repository", lambda *a, **k: "acme/tool")
+    monkeypatch.setattr(
+        "git_see.cli.fetch", lambda slug: PrResult(PrStatus.UNAVAILABLE, "timed out")
+    )
+    monkeypatch.setattr("git_see.cli.pushed_tags", fail)
+    assert run_in(repo, monkeypatch, "--no-open") == 0

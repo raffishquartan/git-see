@@ -2,7 +2,7 @@
 // DOM, events and history. Repository text only ever reaches textContent.
 (function () {
   /* global layout, decorations, rowView, statusView, segmentPath, panelView, hitTest,
-     openPrHeads, viewState, owners, highlight, membership */
+     openPrHeads, viewState, owners, highlight, membership, threadTips, clearsThread */
   const GAP = 14;
   const HEIGHT = 22;
   const SVG = "http://www.w3.org/2000/svg";
@@ -97,15 +97,19 @@
     view = { key: view.key, commits, rows, elements, trunk, owned: null };
   }
 
-  function renderThread() {
-    document.querySelectorAll(".thick").forEach((node) => node.remove());
-    if (!state.t) return;
+  function thickEdges() {
+    if (!state.t) return new Set();
     if (!view.owned) {
-      const tips = data.refs.map((r) => r.commit);
-      view.owned = owners(view.commits, view.trunk, tips);
+      view.owned = owners(view.commits, view.trunk, threadTips(view.commits, data.refs));
     }
     const [child, parent = null] = state.t.split("..");
-    const edges = highlight(view.commits, view.owned, { child, parent }, state.all);
+    return highlight(view.commits, view.owned, { child, parent }, state.all);
+  }
+
+  function renderThread() {
+    document.querySelectorAll(".thick").forEach((node) => node.remove());
+    const edges = thickEdges();
+    if (!edges.size) return;
     view.commits.forEach((commit, i) => {
       const segments = view.rows[i].segments.filter((s) => s.edges.some((e) => edges.has(e)));
       if (!segments.length) return;
@@ -245,7 +249,8 @@
       const hit = hitTest(row, hash, x, event.clientY - box.top, GAP, HEIGHT);
       if (hit) {
         const t = hit.parent ? `${hit.child}..${hit.parent}` : hit.child;
-        navigate({ ...state, t: state.t === t ? "" : t });
+        const clear = clearsThread(thickEdges(), hit, state.all, state.t, t);
+        navigate({ ...state, t: clear ? "" : t });
         return;
       }
     }

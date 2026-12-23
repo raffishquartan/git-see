@@ -58,5 +58,5 @@
     { "args": ["feat/[z-a]"], "error": "feat/[z-a]" },
     { "args": ["[!]*"], "error": "[!]*" }
   ],
-  "unsupported": ["main..release", "HEAD@{1}", "main^{}", ":/c3"]
+  "unsupported": ["main..release", "HEAD@{1}", "main^{}", ":/c3", "[[:alpha:]]ain"]
 }

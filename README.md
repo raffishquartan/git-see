@@ -27,7 +27,7 @@ Check: `git see -h` prints the usage. (`git see --help` does not work: git looks
 Quote globs: zsh and bash expand a bare `*` themselves.
 
 Filters take branch globs, tags, `HEAD`, `@`, hash prefixes and `~N` / `^N`. Ranges (`a..b`),
-`@{...}`, `^{...}` and `:/text` are not supported.
+`@{...}`, `^{...}`, `:/text` and `[[:alpha:]]` classes are not supported.
 
 ### In the page
 
