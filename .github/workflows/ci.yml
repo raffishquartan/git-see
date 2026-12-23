@@ -1,8 +1,8 @@
 name: ci
 
 on:
+  # No path filter: main requires this check, and a skipped workflow never reports it.
   pull_request:
-    paths-ignore: ["openspec/**"]
   push:
     branches: [main]
     paths-ignore: ["openspec/**"]
