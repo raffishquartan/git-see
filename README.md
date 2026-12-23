@@ -15,9 +15,7 @@ Check: `git see -h` prints the usage. (`git see --help` does not work: git looks
 
 Upgrade with `uv tool upgrade git-see` (or `pipx upgrade git-see`).
 
-To run a checkout instead, link its launcher:
-`ln -s "$PWD/bin/git-see" ~/.local/bin/git-see`. To move from that link to the installed package,
-remove the link first, or run `uv tool install --force git-see`.
+If `~/.local/bin/git-see` is a link to a checkout of this project, remove it before installing.
 
 ## Use
 
@@ -63,7 +61,7 @@ last `git fetch`. The only network calls are `gh`, for pull requests and pushed 
 | Message | Fix |
 |---|---|
 | `git: 'see' is not a git command` | install it, and check `~/.local/bin` is on `PATH` |
-| `Executable already exists: git-see` | a checkout link is in the way: `uv tool install --force git-see` |
+| `Executable already exists: git-see` | remove the old `~/.local/bin/git-see` link, then install again |
 | `not a git repository` | run inside a repository |
 | `this repository has no commits` | make a commit first |
 | `no branch/ref matches: X` | check the name (`git branch -a`, `git tag`) |
@@ -75,27 +73,3 @@ last `git fetch`. The only network calls are `gh`, for pull requests and pushed 
 | `File lists unavailable in this clone` | a partial clone lacks the objects; `git fetch --refetch` |
 | `cannot write the page` | check permissions on the cache directory |
 | `could not open a browser` | open the printed path |
-
-## Development
-
-`scripts/check.sh` runs ruff, mypy, pytest and `node --test` (needs `uv` and `node`).
-`uv run python scripts/fixture_page.py out.html` writes a 10,000-commit page for load testing.
-
-## Releasing
-
-Once, on pypi.org under "Publishing", add a pending publisher: PyPI project name `git-see`, the
-GitHub owner and repository of this project, workflow name `release.yml`, environment left blank.
-It does not reserve the name; only the first upload does.
-
-For each release:
-
-1. Set `version` in `pyproject.toml`, run `uv lock`, and merge to `main`.
-2. Optionally rehearse: run the `release` workflow by hand. It checks and builds, and uploads nothing.
-3. Publish a GitHub release on `main` with the tag `v<version>`.
-
-The upload is refused if the tag does not match the version or the commit is not on `main`. A
-published version cannot be replaced: after a failed or partial upload, release a new version.
-
-The package on PyPI contains the program source, whatever the repository's visibility. Workflow
-actions are pinned by commit; update the pins by hand. If the repository becomes public, consider
-turning attestations on and adding a protected environment (and naming it on PyPI too).

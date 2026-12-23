@@ -32,7 +32,7 @@ as author with no personal name or email address.
 
 ### Requirement: Releases are published by the release workflow
 A published GitHub release SHALL upload the package to PyPI through trusted publishing, with no
-stored PyPI token. The upload SHALL happen only after all checks pass, and only if the release tag
+stored PyPI token. The upload SHALL happen only after all checks pass on every supported Python version, and only if the release tag
 is `v` followed by the package version, the released commit is on `main` and the release is not
 marked pre-release.
 

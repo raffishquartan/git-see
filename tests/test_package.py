@@ -91,4 +91,6 @@ def test_installed_command_generates_a_page(dist: Path, repo: Repo, tmp_path: Pa
     )
     page = Path(run.stdout.strip().splitlines()[-1]).read_text(encoding="utf-8")
     assert '"first' in page
-    assert "<style>" in page and "<script>" in page
+    # One line from each of the installed stylesheet and scripts.
+    assert ".generated { color: var(--muted); }" in page
+    assert "history.pushState(" in page
