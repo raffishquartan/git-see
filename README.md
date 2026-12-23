@@ -40,12 +40,14 @@ Filters take branch globs, tags, `HEAD`, `@`, hash prefixes and `~N` / `^N`. Ran
 | type in the filter box, Enter | apply that filter |
 | `filter: on/off` | turn the filter off and on |
 | `current branch (lol)` | only what `HEAD` reaches |
-| jump to branch or tag | scroll to it (switching to all history if it is hidden) |
+| `jump to ...` a branch or tag | select it and bring it into view (switching to all history if it is hidden) |
 | click a graph line or dot | thicken that line of history; click again to undo |
 | `thread:` button | thicken the branch down to its fork, or all ancestors |
 | click a commit row | side panel; Esc closes it |
+| copy buttons in the panel | copy the short hash, a parent hash, the author name or email |
 | `#12` badge | open the pull request |
 
+The selected commit is scrolled to when a filter, jump or reload leaves it off screen.
 Every change is in the URL, so Back, Forward and bookmarks work. A commit that is not on the
 remote has no GitHub links. Tags are linked only when `gh` confirms they are pushed.
 

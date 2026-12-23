@@ -6,7 +6,7 @@ const { select, ancestors } = require("../../git_see/web/filter.js");
 const state = require("../../git_see/web/state.js");
 const { layout } = require("../../git_see/web/layout.js");
 const { owners, highlight, membership, threadTips, clearsThread } = require("../../git_see/web/threads.js");
-const { panelView, hitTest, openPrHeads } = require("../../git_see/web/view.js");
+const { panelView, hitTest, openPrHeads, onScreen } = require("../../git_see/web/view.js");
 
 const hashOf = (name) => `${name.slice(1).padStart(4, "0")}`.padEnd(40, "a");
 
@@ -210,7 +210,7 @@ test("panel links commit, parents, files, branches and pushed tags", () => {
     { label: "tag: v1", url: "https://github.com/a/b/releases/tag/v1" },
     { label: "tag: local", url: null },
   ]);
-  assert.strictEqual(view.committer, "");
+  assert.strictEqual(view.committer, null);
 });
 
 test("an unpushed commit has no links and says so", () => {
@@ -301,4 +301,38 @@ test("a remote branch links to its own repository", () => {
     refs: [{ name: "refs/remotes/upstream/main", kind: "remote", commit: "c2" }],
   };
   assert.strictEqual(panelView(both, commit, onRemote).refs[0].url, "https://github.com/u/b/tree/main");
+});
+
+test("the panel heads a commit with its short hash and splits names from addresses", () => {
+  const view = panelView(data, { ...commit, h: "0123456789abcdef" }, onRemote);
+  assert.strictEqual(view.short, "01234567");
+  assert.deepStrictEqual(view.author, { name: "A", email: "a@x" });
+  assert.strictEqual(view.committer, null);
+});
+
+test("the author time shows only when it differs from the commit time", () => {
+  assert.strictEqual(panelView(data, commit, onRemote).authored, "");
+  const amended = panelView(data, { ...commit, ct: "2026-01-03T00:00:00+00:00" }, onRemote);
+  assert.strictEqual(amended.authored, "2026-01-02 03:04:05 +00:00");
+  assert.strictEqual(amended.committed, "2026-01-03 00:00:00 +00:00");
+  assert.strictEqual(amended.committer, null);
+});
+
+test("a committer who is another person is named", () => {
+  const view = panelView(data, { ...commit, cn: "B", ce: "b@x" }, onRemote);
+  assert.deepStrictEqual(view.committer, { name: "B", email: "b@x" });
+});
+
+test("jumping selects the ref's commit", () => {
+  const data = tableData();
+  const ref = data.refs.find((r) => r.name === "refs/heads/main");
+  const next = state.jump(data, { f: "", off: false, lol: false, sel: "" }, ref.name);
+  assert.strictEqual(next.sel, ref.commit);
+  assert.strictEqual(next.ref, ref.name);
+});
+
+test("a row is on screen only when all of it shows below the header", () => {
+  assert.strictEqual(onScreen({ top: 40, bottom: 62 }, 40, 600), true);
+  assert.strictEqual(onScreen({ top: 39, bottom: 61 }, 40, 600), false);
+  assert.strictEqual(onScreen({ top: 590, bottom: 612 }, 40, 600), false);
 });

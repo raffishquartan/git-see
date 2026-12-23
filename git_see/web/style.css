@@ -16,10 +16,6 @@ header {
   position: sticky;
   top: 0;
   z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  align-items: center;
   padding: 6px 12px;
   background: var(--bar);
   border-bottom: 1px solid #d5cfbd;
@@ -62,15 +58,16 @@ main { padding: 4px 8px; overflow-x: auto; }
 .node { fill: var(--fg); stroke: none; }
 .stub { stroke-dasharray: 2 2; }
 [hidden] { display: none !important; }
-#status, #controls { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
-header { flex-direction: column; align-items: stretch; }
+#controls { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+#warnings { display: contents; }
 input, button, select { font: inherit; color: inherit; background: var(--bg); }
 input, button, select { border: 1px solid #b8b2a0; border-radius: 4px; padding: 0 8px; }
-#filter { min-width: 24em; }
+#filter { flex: 1 1 12em; min-width: 12em; }
+button, .repo, .generated { white-space: nowrap; }
 button { cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: default; }
 button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
-#jump { max-width: 24em; }
+#jump { width: 11em; }
 .row { cursor: pointer; }
 .row:hover { background: #f4eedb; }
 .row.marked { background: #f6e7b0; }
@@ -109,3 +106,30 @@ body.with-panel main { margin-right: 440px; }
 .field .item { display: block; }
 .status { display: inline-block; width: 2ch; color: var(--hash); }
 .close { float: right; }
+.row.selected.marked { box-shadow: inset 3px 0 0 var(--hash); }
+.title { font-weight: bold; color: var(--hash); }
+span.label { margin-right: 2px; }
+.copy { margin-left: 6px; padding: 0 3px; line-height: 17px; vertical-align: middle; }
+.icon { display: block; margin: 2px 0; fill: none; stroke: currentColor; stroke-width: 1.3; }
+[data-tip] { position: relative; }
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 0;
+  top: 100%;
+  z-index: 3;
+  display: none;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: normal;
+  line-height: 20px;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: tip 0s 0.15s both;
+}
+[data-tip]:hover::after, .told::after { display: block; }
+.told::after { animation: none; }
+@keyframes tip { from { visibility: hidden; } to { visibility: visible; } }
+.parent { line-height: 17px; }

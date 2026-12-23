@@ -55,8 +55,9 @@
     const ref = data.refs.find((r) => r.name === name);
     if (!ref) return state;
     const { set } = shown(data, state);
-    if (!set || set.has(ref.commit)) return { ...state, ref: name };
-    return { ...state, ref: name, off: true, lol: false };
+    const next = { ...state, ref: name, sel: ref.commit };
+    if (!set || set.has(ref.commit)) return next;
+    return { ...next, off: true, lol: false };
   }
 
   const api = { parse, serialise, applyFilter, toggleFilter, toggleLol, shown, jump };

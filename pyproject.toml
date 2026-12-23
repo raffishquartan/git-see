@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "git-see"
-version = "0.2.0"
+version = "0.3.0"
 description = "git lol / lola / lolf as a web page"
 readme = "README.md"
 license = "MIT"

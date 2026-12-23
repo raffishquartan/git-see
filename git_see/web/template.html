@@ -9,13 +9,15 @@
 </head>
 <body>
 <header>
-  <div id="status"></div>
   <form id="controls">
+    <span id="repo" class="repo"></span>
     <input id="filter" type="text" spellcheck="false" autocomplete="off" placeholder="filter, e.g. feat/* *rbac* (Enter)" aria-label="filter">
     <button id="filter-toggle" type="button"></button>
     <button id="lol-toggle" type="button">current branch (lol)</button>
     <button id="all-toggle" type="button" title="what clicking a graph line thickens"></button>
     <select id="jump" aria-label="jump to branch or tag"></select>
+    <span id="generated" class="generated"></span>
+    <span id="warnings"></span>
     <span id="error" class="warning" hidden></span>
   </form>
 </header>

@@ -28,8 +28,13 @@
     return byCommit;
   }
 
+  const shortHash = (hash) => hash.slice(0, 8);
+
+  // Whether all of a row's box lies between `top` and `bottom` of the window.
+  const onScreen = (box, top, bottom) => box.top >= top && box.bottom <= bottom;
+
   function rowView(commit, refs) {
-    return { hash: commit.h.slice(0, 8), subject: commit.s, refs: refs || [] };
+    return { hash: shortHash(commit.h), subject: commit.s, refs: refs || [] };
   }
 
   function statusView(data) {
@@ -95,15 +100,16 @@
     else if (commit.n > commit.files.length) {
       filesNote = `Showing ${commit.files.length} of ${commit.n} files`;
     }
-    const person = (name, email) => `${name} <${email}>`;
-    const same = commit.an === commit.cn && commit.ae === commit.ce && commit.at === commit.ct;
+    const samePerson = commit.an === commit.cn && commit.ae === commit.ce;
     return {
       hash: commit.h,
+      short: shortHash(commit.h),
       url: base ? `${base}/commit/${commit.h}` : null,
       notice: base ? "" : "Not on the remote (as of the last fetch), so there are no GitHub links",
-      author: person(commit.an, commit.ae),
-      authored: when(commit.at),
-      committer: same ? "" : person(commit.cn, commit.ce),
+      author: { name: commit.an, email: commit.ae },
+      // Git records both times; they differ only for an amended or rebased commit.
+      authored: commit.at === commit.ct ? "" : when(commit.at),
+      committer: samePerson ? null : { name: commit.cn, email: commit.ce },
       committed: when(commit.ct),
       message: commit.m,
       parents: commit.p.map((hash) => ({ hash, url: link(hash, `commit/${hash}`) })),
@@ -166,7 +172,7 @@
     return { child, parent };
   }
 
-  const api = { decorations, rowView, statusView, segmentPath, panelView, hitTest, openPrHeads };
+  const api = { decorations, rowView, statusView, segmentPath, panelView, hitTest, openPrHeads, onScreen, shortHash };
   if (typeof module !== "undefined") module.exports = api;
   else Object.assign(root, api);
 })(this);
