@@ -9,6 +9,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from dataclasses import dataclass
@@ -20,6 +21,7 @@ from git_see.cache import cache_dir
 URL = "https://pypi.org/pypi/git-see/json"
 INTERVAL = 86400
 DEADLINE = 1.0  # most that the check may delay the exit, from when it starts
+_PIPX_GLOBAL = Path("/opt/pipx")  # where `pipx install --global` puts venvs
 _MAX_BYTES = 2 * 1024 * 1024
 _VERSION = re.compile(r"[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}")
 
@@ -32,12 +34,16 @@ class Installation:
 
 def upgrade_command(prefix: Path) -> str | None:
     """The command that upgrades the environment at `prefix`, if it is a lasting installation."""
-    if (prefix / "uv-receipt.toml").is_file():
+    # The directory is named after the environment's main package: git-see added to another
+    # tool's environment has no upgrade command of its own.
+    if (prefix / "uv-receipt.toml").is_file() and prefix.name == "git-see":
         # Unlike `uv tool upgrade`, this also upgrades a pinned or wheel-file installation.
         return "uv tool install git-see@latest"
     # `pipx run` environments carry the same file but live in a cache, not in venvs/.
-    if (prefix / "pipx_metadata.json").is_file() and prefix.parent.name == "venvs":
-        return f"pipx upgrade {shlex.quote(prefix.name)}"
+    lasting = prefix.parent.name == "venvs" and prefix.name.startswith("git-see")
+    if (prefix / "pipx_metadata.json").is_file() and lasting:
+        scope = "--global " if _PIPX_GLOBAL in prefix.parents else ""
+        return f"pipx upgrade {scope}{shlex.quote(prefix.name)}"
     return None
 
 
@@ -85,10 +91,15 @@ def _read(path: Path) -> tuple[float, str | None]:
 
 def _write(path: Path, checked: float, latest: str | None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    # One fixed name: a thread cut off at exit leaves at most one stray file.
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps({"checked": checked, "latest": latest}), encoding="utf-8")
-    os.replace(temporary, path)
+    # A name of its own, so that runs at the same moment cannot take each other's file.
+    handle, temporary = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            json.dump({"checked": checked, "latest": latest}, stream)
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
 
 
 def _fetch(version: str) -> str | None:
@@ -150,8 +161,13 @@ def start(repo: Path, offline: bool) -> Check | None:
 
 def report(check: Check) -> None:
     """Prints the notice on stderr, if there is one."""
-    with contextlib.suppress(Exception):
+    # Ctrl-C while waiting: the page is already written, so just stop waiting.
+    with contextlib.suppress(Exception, KeyboardInterrupt):
         message = check.notice()
         # With stderr closed, print would fall back to stdout.
         if message and sys.stderr is not None:
-            print(message, file=sys.stderr, flush=True)
+            try:
+                print(message, file=sys.stderr, flush=True)
+            except OSError:
+                # Python flushes what is left again at exit, and would then exit 120.
+                sys.stderr = None

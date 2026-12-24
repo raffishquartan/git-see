@@ -3,6 +3,8 @@ from __future__ import annotations
 import http.client
 import io
 import json
+import os
+import subprocess
 import sys
 import threading
 import time
@@ -298,6 +300,8 @@ def test_broken_metadata_is_silent(
     ("marker", "directory", "command"),
     [
         ("uv-receipt.toml", "tools/git-see", UV),
+        ("uv-receipt.toml", "tools/other", None),
+        ("pipx_metadata.json", "venvs/other", None),
         ("pipx_metadata.json", "venvs/git-see", "pipx upgrade git-see"),
         ("pipx_metadata.json", "venvs/git-see@old", "pipx upgrade git-see@old"),
         ("pipx_metadata.json", ".cache/0f1e2d", None),
@@ -341,3 +345,96 @@ def test_not_installed_at_all(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(metadata, "distribution", missing)
     assert update.installation() is None
+
+
+def test_global_pipx_install(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    prefix = tmp_path / "venvs" / "git-see"
+    prefix.mkdir(parents=True)
+    (prefix / "pipx_metadata.json").write_text("")
+    monkeypatch.setattr(update, "_PIPX_GLOBAL", tmp_path)
+    assert update.upgrade_command(prefix) == "pipx upgrade --global git-see"
+
+
+@pytest.mark.usefixtures("installed")
+def test_runs_at_the_same_moment_do_not_share_a_temporary_file(
+    repo: Repo,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    cache: Path,
+) -> None:
+    cache.parent.mkdir(parents=True)
+    cache.write_text('{"checked": 0, "latest": "0.5.0"}')
+    replace = os.replace
+    sources: list[str] = []
+
+    def record(source: str, target: str) -> None:
+        sources.append(str(source))
+        replace(source, target)
+
+    monkeypatch.setattr(os, "replace", record)
+    answer(monkeypatch, release("0.5.0"))
+    assert "0.5.0" in run(repo, capsys)
+    assert len(set(sources)) == len(sources) == 2
+    assert list(cache.parent.iterdir()) == [cache]
+
+
+@pytest.mark.usefixtures("installed")
+def test_failed_cache_write_leaves_nothing_behind(
+    repo: Repo,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    cache: Path,
+) -> None:
+    def fail(source: str, target: str) -> None:
+        raise OSError("full")
+
+    monkeypatch.setattr(os, "replace", fail)
+    requests = answer(monkeypatch, release("0.5.0"))
+    assert run(repo, capsys) == ""
+    assert requests == []
+    assert list(cache.parent.iterdir()) == []
+
+
+@pytest.mark.usefixtures("installed")
+def test_interrupt_while_waiting_is_quiet(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    answer(monkeypatch, release("0.5.0"))
+    check = update.start(repo.path, offline=False)
+    assert check
+
+    def interrupt() -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(check, "notice", interrupt)
+    update.report(check)
+    assert capsys.readouterr().err == ""
+
+
+def test_broken_stderr_pipe_keeps_the_exit_status(repo: Repo, tmp_path: Path) -> None:
+    repo.commit("root")
+    cache = tmp_path / "cache" / "git-see"
+    cache.mkdir(parents=True)
+    (cache / "update-check.json").write_text(
+        json.dumps({"checked": time.time(), "latest": "9.0.0"})
+    )
+    script = (
+        "import sys\n"
+        "from git_see import update\n"
+        "from git_see.cli import main\n"
+        "update.installation = lambda: update.Installation('0.4.0', 'upgrade-me')\n"
+        "sys.exit(main(['--no-open']))\n"
+    )
+    read, write = os.pipe()
+    os.close(read)
+    try:
+        done = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=repo.path,
+            env={**os.environ, "PYTHONPATH": str(Path(update.__file__).parent.parent)},
+            stdout=subprocess.DEVNULL,
+            stderr=write,
+        )
+    finally:
+        os.close(write)
+    assert done.returncode == 0

@@ -93,3 +93,4 @@ last `git fetch`. The only network calls are `gh`, for pull requests and pushed 
 | `could not open a browser` | open the printed path |
 | the update notice stays after upgrading with pipx | the install is pinned: `pipx install --force git-see` |
 | no update notice, though a newer release exists | it is asked once a day; delete `update-check.json` from the cache directory to ask now |
+| still no update notice | Python may have no CA certificates, so the request fails silently: check `python3 -c "import urllib.request as u; u.urlopen('https://pypi.org')"` with the Python that runs `git see` |
