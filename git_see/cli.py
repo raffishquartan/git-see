@@ -30,6 +30,7 @@ def _parse(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--lol", action="store_true", help="start on the current branch only")
     parser.add_argument("--offline", action="store_true", help="make no network calls")
     parser.add_argument("--no-open", action="store_true", help="write the page, do not open it")
+    parser.add_argument("-v", "--version", action="store_true", help="print the version and exit")
     return parser.parse_intermixed_args(argv)
 
 
@@ -87,6 +88,9 @@ def _generate(filters: list[str], lol: bool, offline: bool) -> tuple[Path, updat
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse(sys.argv[1:] if argv is None else argv)
+    if args.version:
+        print(f"git-see {update.version()}")
+        return 0
     try:
         page, check = _generate(args.filters, args.lol, args.offline)
     except (GitError, FilterError) as error:

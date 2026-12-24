@@ -54,13 +54,41 @@ def upgrade_command(prefix: Path) -> str | None:
     return None
 
 
+def _describes_running_code(found: metadata.Distribution) -> bool:
+    """Whether the package metadata is that of these files, not of another copy."""
+    try:
+        return os.path.samefile(str(found.locate_file("git_see/update.py")), __file__)
+    except OSError:
+        return False
+
+
+def version() -> str:
+    """The version of the running code."""
+    try:
+        found = metadata.distribution("git-see")
+        if _describes_running_code(found):
+            # Damaged metadata: None, a KeyError (Python 3.15) or a decoding error.
+            recorded: str | None = found.version
+            if recorded:
+                return recorded
+    except (metadata.PackageNotFoundError, KeyError, ValueError):
+        pass
+    # A checkout or an editable install.
+    try:
+        text = (Path(__file__).parent.parent / "pyproject.toml").read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return "unknown"
+    line = re.search(r'^version = "([^"]+)"$', text, re.M)
+    return line.group(1) if line and '\nname = "git-see"\n' in text else "unknown"
+
+
 def installation() -> Installation | None:
     """None for a checkout, an editable install or a temporary environment."""
     try:
         found = metadata.distribution("git-see")
-        if not os.path.samefile(str(found.locate_file("git_see/update.py")), __file__):
+        if not _describes_running_code(found):
             return None
-    except (metadata.PackageNotFoundError, OSError):
+    except metadata.PackageNotFoundError:
         return None
     command = upgrade_command(Path(sys.prefix))
     return Installation(found.version, command) if command else None

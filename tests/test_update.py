@@ -449,3 +449,66 @@ def test_broken_stderr_pipe_keeps_the_exit_status(repo: Repo, tmp_path: Path) ->
     finally:
         os.close(write)
     assert done.returncode == 0
+
+
+def pyproject(root: Path, name: str, version: str) -> Path:
+    (root / "pyproject.toml").write_text(f'[project]\nname = "{name}"\nversion = "{version}"\n')
+    return root / "git_see" / "update.py"
+
+
+def recorded(monkeypatch: pytest.MonkeyPatch, path: Path, version: str | None) -> None:
+    found = Distribution(path)
+    found.version = version  # type: ignore[assignment]
+    monkeypatch.setattr(metadata, "distribution", lambda name: found)
+
+
+def test_version_of_an_installed_copy_needs_no_upgrade_command(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(update, "upgrade_command", lambda prefix: None)
+    recorded(monkeypatch, Path(update.__file__), "7.8.9")
+    assert update.version() == "7.8.9"
+
+
+@pytest.mark.parametrize("own", [True, False])
+def test_version_from_pyproject(own: bool, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A checkout beside another installed copy, and metadata that holds no version."""
+    monkeypatch.setattr(update, "__file__", str(pyproject(tmp_path, "git-see", "1.2.3")))
+    (tmp_path / "git_see").mkdir()
+    (tmp_path / "git_see" / "update.py").touch()
+    elsewhere = Path(__file__)
+    recorded(monkeypatch, Path(update.__file__) if own else elsewhere, None if own else "7.8.9")
+    assert update.version() == "1.2.3"
+
+
+@pytest.mark.parametrize("name", ["something-else", None])
+def test_version_unknown(name: str | None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    path = tmp_path / "git_see" / "update.py"
+    if name:
+        path = pyproject(tmp_path, name, "1.2.3")
+
+    def missing(wanted: str) -> None:
+        raise metadata.PackageNotFoundError(wanted)
+
+    monkeypatch.setattr(metadata, "distribution", missing)
+    monkeypatch.setattr(update, "__file__", str(path))
+    assert update.version() == "unknown"
+
+
+@pytest.mark.parametrize(
+    "error", [KeyError("Version"), UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad byte")]
+)
+def test_version_of_damaged_metadata_falls_back(
+    error: Exception, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    class Damaged(Distribution):
+        @property
+        def version(self) -> str:  # type: ignore[override]
+            raise error
+
+    running = pyproject(tmp_path, "git-see", "1.2.3")
+    running.parent.mkdir()
+    running.touch()
+    monkeypatch.setattr(update, "__file__", str(running))
+    monkeypatch.setattr(metadata, "distribution", lambda name: Damaged(running))
+    assert update.version() == "1.2.3"

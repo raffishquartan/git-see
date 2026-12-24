@@ -209,3 +209,26 @@ def test_no_notice_offline_or_after_a_failure(
     repo.commit("root")
     run_in(repo, monkeypatch, "--no-open", *args)
     assert "is available" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("args", [["-v"], ["--version"], ["main", "--lol", "-v"]])
+def test_version_needs_no_repository_and_writes_nothing(
+    args: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    cache: Path,
+    opened: list[str],
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(update, "version", lambda: "1.2.3")
+    assert main(args) == 0
+    assert capsys.readouterr() == ("git-see 1.2.3\n", "")
+    assert not opened
+    assert not cache.exists()
+
+
+def test_unknown_option_beats_version() -> None:
+    with pytest.raises(SystemExit) as stopped:
+        main(["--nope", "--version"])
+    assert stopped.value.code == 2
