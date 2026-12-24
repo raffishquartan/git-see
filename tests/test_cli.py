@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import subprocess
+import time
 import webbrowser
 from pathlib import Path
 
 import pytest
 
+from git_see import update
 from git_see.cli import main
 from git_see.prs import PrResult, PrStatus
 from tests.conftest import Repo
@@ -170,3 +172,40 @@ def test_no_tag_lookup_after_gh_failed(
     )
     monkeypatch.setattr("git_see.cli.pushed_tags", fail)
     assert run_in(repo, monkeypatch, "--no-open") == 0
+
+
+@pytest.fixture
+def outdated(monkeypatch: pytest.MonkeyPatch, cache: Path) -> None:
+    monkeypatch.setattr(update, "installation", lambda: update.Installation("0.4.0", "upgrade-me"))
+    cache.mkdir(parents=True)
+    (cache / "update-check.json").write_text(f'{{"checked": {time.time()}, "latest": "9.0.0"}}')
+
+
+@pytest.mark.usefixtures("outdated")
+def test_notice_follows_the_page(
+    repo: Repo,
+    monkeypatch: pytest.MonkeyPatch,
+    opened: list[str],
+    cache: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repo.commit("root")
+    assert run_in(repo, monkeypatch) == 0
+    captured = capsys.readouterr()
+    (page,) = cache.glob("*.html")
+    assert captured.out.strip() == str(page)
+    assert "9.0.0 is available (you have 0.4.0). Upgrade with: upgrade-me" in captured.err
+    assert "9.0.0" not in page.read_text()
+
+
+@pytest.mark.usefixtures("outdated")
+@pytest.mark.parametrize("args", [["--offline"], ["*nope*"]])
+def test_no_notice_offline_or_after_a_failure(
+    args: list[str],
+    repo: Repo,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repo.commit("root")
+    run_in(repo, monkeypatch, "--no-open", *args)
+    assert "is available" not in capsys.readouterr().err

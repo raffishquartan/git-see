@@ -9,6 +9,7 @@ import webbrowser
 from datetime import datetime
 from pathlib import Path
 
+from git_see import update
 from git_see.cache import cache_dir, prune, write_page
 from git_see.filters import FilterError, select
 from git_see.gitdata import GitError, collect
@@ -27,7 +28,7 @@ def _parse(argv: list[str]) -> argparse.Namespace:
         "filters", nargs="*", metavar="filter", help="branches or revisions, as for git lolf"
     )
     parser.add_argument("--lol", action="store_true", help="start on the current branch only")
-    parser.add_argument("--offline", action="store_true", help="do not call gh")
+    parser.add_argument("--offline", action="store_true", help="make no network calls")
     parser.add_argument("--no-open", action="store_true", help="write the page, do not open it")
     return parser.parse_intermixed_args(argv)
 
@@ -50,12 +51,13 @@ def _gh_answered(prs: PrResult) -> bool:
     return prs.status in (PrStatus.OK, PrStatus.TRUNCATED)
 
 
-def _generate(filters: list[str], lol: bool, offline: bool) -> Path:
+def _generate(filters: list[str], lol: bool, offline: bool) -> tuple[Path, update.Check | None]:
     history = collect(Path.cwd())
     if filters:
         select(history, filters)  # fail before doing any network work
     if lol and not history.head_commit:
         raise FilterError("HEAD has no commit, so there is no current branch to show")
+    check = update.start(history.path, offline)  # runs while the page is made
     remotes = find_remotes(history.path)
     prs, pr_slug = _pull_requests(remotes, offline)
     if prs.status is PrStatus.UNAVAILABLE:
@@ -80,13 +82,13 @@ def _generate(filters: list[str], lol: bool, offline: bool) -> Path:
         prune(directory, time.time())
     except OSError as error:
         print(f"git see: could not prune old pages: {error}", file=sys.stderr)
-    return page
+    return page, check
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse(sys.argv[1:] if argv is None else argv)
     try:
-        page = _generate(args.filters, args.lol, args.offline)
+        page, check = _generate(args.filters, args.lol, args.offline)
     except (GitError, FilterError) as error:
         print(f"git see: {error}", file=sys.stderr)
         return 1
@@ -96,4 +98,6 @@ def main(argv: list[str] | None = None) -> int:
     print(page)
     if not args.no_open and not webbrowser.open(page.as_uri()):
         print("git see: could not open a browser; open the path above", file=sys.stderr)
+    if check:
+        update.report(check)
     return 0
