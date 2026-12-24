@@ -42,6 +42,7 @@ If `~/.local/bin/git-see` is a link to a checkout of this project, remove it bef
 | `git see --lol` | start on the current branch only |
 | `git see --no-open` | generate and print the path only |
 | `git see --offline` | no network calls: no `gh`, no update check |
+| `git see -v` (or `--version`) | print the version of git see and exit |
 
 Quote globs: zsh and bash expand a bare `*` themselves.
 

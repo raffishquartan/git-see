@@ -96,6 +96,27 @@ def test_installed_command_generates_a_page(dist: Path, repo: Repo, tmp_path: Pa
     # One line from each of the installed stylesheet and scripts.
     assert ".generated { color: var(--muted); }" in page
     assert "history.pushState(" in page
+    for option in ("-v", "--version"):
+        asked = subprocess.run(
+            ["git", "see", option],
+            cwd=tmp_path,
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        assert asked.stdout == f"git-see {version()}\n"
+
+
+def test_checkout_reports_its_version(tmp_path: Path) -> None:
+    asked = subprocess.run(
+        [sys.executable, str(ROOT / "bin" / "git-see"), "--version"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert asked.stdout == f"git-see {version()}\n"
 
 
 def test_uv_tool_install_reports_a_newer_release(dist: Path, repo: Repo, tmp_path: Path) -> None:
