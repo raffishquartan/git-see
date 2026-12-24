@@ -302,6 +302,7 @@ def test_broken_metadata_is_silent(
         ("uv-receipt.toml", "tools/git-see", UV),
         ("uv-receipt.toml", "tools/other", None),
         ("pipx_metadata.json", "venvs/other", None),
+        ("pipx_metadata.json", "venvs/git-see-extras", None),
         ("pipx_metadata.json", "venvs/git-see", "pipx upgrade git-see"),
         ("pipx_metadata.json", "venvs/git-see@old", "pipx upgrade git-see@old"),
         ("pipx_metadata.json", ".cache/0f1e2d", None),
@@ -314,8 +315,18 @@ def test_upgrade_command(
     prefix = tmp_path / directory
     prefix.mkdir(parents=True)
     if marker:
-        (prefix / marker).write_text("")
+        # git-see-extras is another package; the rest are git-see under some name.
+        main = prefix.name if prefix.name in ("other", "git-see-extras") else "git-see"
+        (prefix / marker).write_text(json.dumps({"main_package": {"package": main}}))
     assert update.upgrade_command(prefix) == command
+
+
+@pytest.mark.parametrize("content", ["not json", "[]", "{}", '{"main_package": []}'])
+def test_unreadable_pipx_metadata_gives_no_command(content: str, tmp_path: Path) -> None:
+    prefix = tmp_path / "venvs" / "git-see"
+    prefix.mkdir(parents=True)
+    (prefix / "pipx_metadata.json").write_text(content)
+    assert update.upgrade_command(prefix) is None
 
 
 class Distribution:
@@ -350,7 +361,7 @@ def test_not_installed_at_all(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_global_pipx_install(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     prefix = tmp_path / "venvs" / "git-see"
     prefix.mkdir(parents=True)
-    (prefix / "pipx_metadata.json").write_text("")
+    (prefix / "pipx_metadata.json").write_text('{"main_package": {"package": "git-see"}}')
     monkeypatch.setattr(update, "_PIPX_GLOBAL", tmp_path)
     assert update.upgrade_command(prefix) == "pipx upgrade --global git-see"
 

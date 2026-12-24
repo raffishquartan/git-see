@@ -20,8 +20,8 @@ pre-release versions, other package indexes.
   gives `uv tool install git-see@latest`, which also upgrades pinned and wheel-file installs, so
   the receipt need not be parsed. `pipx_metadata.json` in a directory under `venvs` (pipx install;
   `pipx run` environments live in a cache) gives `pipx upgrade <directory name>`, which carries any
-  `--suffix` (`--global` under `/opt/pipx`). Both only when the directory is named for git-see,
-  not when git-see was added to another tool's environment. Anything else (`uvx`, `pipx run`, pip, venv) has no reliable command: no check.
+  `--suffix` (`--global` under `/opt/pipx`). Both only when git-see is the environment's main package
+  (the uv directory name; `main_package` in pipx's metadata), not when it was added to another's. Anything else (`uvx`, `pipx run`, pip, venv) has no reliable command: no check.
   The metadata comparison uses `samefile`; a missing record means not installed.
 - **Daemon thread with one deadline.** A `urllib` timeout applies per socket operation and not to
   name resolution, so it cannot bound the delay. The thread starts after the repository and
@@ -34,7 +34,8 @@ pre-release versions, other package indexes.
   second, the version is never learned.
 - **Cache:** `update-check.json` in the page cache directory (`checked`, `latest`), replaced
   atomically from a temporary file of its own name, so simultaneous runs do not collide.
-  A corrupt file or a time in the future counts as stale. A failed request keeps the known version.
+  Runs started at the same moment
+  may each ask once; a lock is not worth it. A corrupt file or a time in the future counts as stale. A failed request keeps the known version.
 - **Off switch: `git config see.updateCheck false`.** It is a git command, and the setting
   persists without editing shell startup files. All values are read (`--get-all`) and any false
   one wins, so a repository's config cannot undo a global `false`. `git config` is run directly:

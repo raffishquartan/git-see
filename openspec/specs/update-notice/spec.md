@@ -35,6 +35,8 @@ SHALL NOT prompt for input, upgrade anything, or add anything to the page.
 The command SHALL request the latest version at most once in 24 hours, whether or not the request
 succeeds, and SHALL reuse the cached answer in between.
 
+Runs started at the same moment MAY each make the request.
+
 #### Scenario: Second run the same day
 - **WHEN** `git see` runs again within 24 hours
 - **THEN** no request is made and a cached newer version is still reported

@@ -32,6 +32,14 @@ class Installation:
     command: str
 
 
+def _pipx_main_package(prefix: Path) -> object:
+    try:
+        stored = json.loads((prefix / "pipx_metadata.json").read_text(encoding="utf-8"))
+        return stored["main_package"]["package"]
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return None
+
+
 def upgrade_command(prefix: Path) -> str | None:
     """The command that upgrades the environment at `prefix`, if it is a lasting installation."""
     # The directory is named after the environment's main package: git-see added to another
@@ -40,8 +48,7 @@ def upgrade_command(prefix: Path) -> str | None:
         # Unlike `uv tool upgrade`, this also upgrades a pinned or wheel-file installation.
         return "uv tool install git-see@latest"
     # `pipx run` environments carry the same file but live in a cache, not in venvs/.
-    lasting = prefix.parent.name == "venvs" and prefix.name.startswith("git-see")
-    if (prefix / "pipx_metadata.json").is_file() and lasting:
+    if prefix.parent.name == "venvs" and _pipx_main_package(prefix) == "git-see":
         scope = "--global " if _PIPX_GLOBAL in prefix.parents else ""
         return f"pipx upgrade {scope}{shlex.quote(prefix.name)}"
     return None
