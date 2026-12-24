@@ -112,9 +112,9 @@ Pages SHALL be written to `$XDG_CACHE_HOME/git-see` (default `~/.cache/git-see`)
 
 ### Requirement: Version option
 `git see -v` and `git see --version` SHALL print `git-see <version>` on stdout and exit 0, where the
-version is that of the code running, or `unknown` when neither package metadata nor a
-`git-see` `pyproject.toml` describes it. An unknown option SHALL still be a usage error. They SHALL NOT need a git repository, make a network request,
-write a page or open a browser.
+version is that of the code running, or `unknown` when neither package metadata nor a `git-see`
+`pyproject.toml` describes it. An unknown option SHALL still be a usage error. They SHALL NOT need a
+git repository, make a network request, write a page or open a browser.
 
 #### Scenario: Installed copy
 - **WHEN** `git see --version` runs from an installed package

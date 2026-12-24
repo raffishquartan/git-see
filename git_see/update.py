@@ -67,11 +67,11 @@ def version() -> str:
     try:
         found = metadata.distribution("git-see")
         if _describes_running_code(found):
-            # None for damaged metadata, a KeyError from Python 3.15.
+            # Damaged metadata: None, a KeyError (Python 3.15) or a decoding error.
             recorded: str | None = found.version
             if recorded:
                 return recorded
-    except (metadata.PackageNotFoundError, KeyError):
+    except (metadata.PackageNotFoundError, KeyError, ValueError):
         pass
     # A checkout or an editable install.
     try:

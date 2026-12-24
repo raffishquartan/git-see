@@ -493,3 +493,22 @@ def test_version_unknown(name: str | None, monkeypatch: pytest.MonkeyPatch, tmp_
     monkeypatch.setattr(metadata, "distribution", missing)
     monkeypatch.setattr(update, "__file__", str(path))
     assert update.version() == "unknown"
+
+
+@pytest.mark.parametrize(
+    "error", [KeyError("Version"), UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad byte")]
+)
+def test_version_of_damaged_metadata_falls_back(
+    error: Exception, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    class Damaged(Distribution):
+        @property
+        def version(self) -> str:  # type: ignore[override]
+            raise error
+
+    running = pyproject(tmp_path, "git-see", "1.2.3")
+    running.parent.mkdir()
+    running.touch()
+    monkeypatch.setattr(update, "__file__", str(running))
+    monkeypatch.setattr(metadata, "distribution", lambda name: Damaged(running))
+    assert update.version() == "1.2.3"
