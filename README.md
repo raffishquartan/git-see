@@ -15,6 +15,21 @@ Check: `git see -h` prints the usage. (`git see --help` does not work: git looks
 
 Upgrade with `uv tool upgrade git-see` (or `pipx upgrade git-see`).
 
+### Update notice
+
+When a newer release exists, `git see` says so on stderr, with the upgrade command. It never
+upgrades anything itself.
+
+- At most once a day it sends a GET to `https://pypi.org/pypi/git-see/json`, with the user agent
+  `git-see/<your version>`. Nothing about the repository is sent; PyPI sees your IP address, as for
+  any request. The answer is kept in `update-check.json` in the cache directory.
+- It waits at most a second for the answer, and says nothing if there is none or anything fails.
+- Only copies installed with `uv tool install` or `pipx install` check. A checkout, `uvx` and
+  `pipx run` do not.
+- Turn it off for good with `git config --global see.updateCheck false`. See the setting with
+  `git config --get-all see.updateCheck` (nothing printed means on; any `false` turns it off).
+- `--offline` skips it for one run.
+
 If `~/.local/bin/git-see` is a link to a checkout of this project, remove it before installing.
 
 ## Use
@@ -26,7 +41,7 @@ If `~/.local/bin/git-see` is a link to a checkout of this project, remove it bef
 | `git see main '^v1.0'` | `^` excludes |
 | `git see --lol` | start on the current branch only |
 | `git see --no-open` | generate and print the path only |
-| `git see --offline` | do not call `gh` |
+| `git see --offline` | no network calls: no `gh`, no update check |
 
 Quote globs: zsh and bash expand a bare `*` themselves.
 
@@ -56,7 +71,8 @@ they can be bookmarked. Each run deletes pages older than 30 days; a bookmark to
 
 A page holds commit messages, author names and email addresses, and file paths. It holds no file
 contents and makes no network requests. `git see` never fetches: "on the remote" means as of your
-last `git fetch`. The only network calls are `gh`, for pull requests and pushed tags.
+last `git fetch`. The only network calls are `gh`, for pull requests and pushed tags, and the
+[update notice](#update-notice)'s daily request to PyPI.
 
 ## Errors and warnings
 
@@ -75,3 +91,5 @@ last `git fetch`. The only network calls are `gh`, for pull requests and pushed 
 | `File lists unavailable in this clone` | a partial clone lacks the objects; `git fetch --refetch` |
 | `cannot write the page` | check permissions on the cache directory |
 | `could not open a browser` | open the printed path |
+| the update notice stays after upgrading with pipx | the install is pinned: `pipx install --force git-see` |
+| no update notice, though a newer release exists | it is asked once a day; delete `update-check.json` from the cache directory to ask now |

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -94,3 +96,32 @@ def test_installed_command_generates_a_page(dist: Path, repo: Repo, tmp_path: Pa
     # One line from each of the installed stylesheet and scripts.
     assert ".generated { color: var(--muted); }" in page
     assert "history.pushState(" in page
+
+
+def test_uv_tool_install_reports_a_newer_release(dist: Path, repo: Repo, tmp_path: Path) -> None:
+    repo.commit("first")
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    env["UV_TOOL_DIR"] = str(tmp_path / "tools")
+    env["UV_TOOL_BIN_DIR"] = str(tmp_path / "bin")
+    env["XDG_CACHE_HOME"] = str(tmp_path / "cache")
+    wheel = next(dist.glob("*.whl"))
+    install = ["uv", "tool", "install", "--quiet", "--python", sys.executable, str(wheel)]
+    subprocess.run(install, env=env, check=True)
+    cache = tmp_path / "cache" / "git-see"
+    cache.mkdir(parents=True)
+    # Fresh, so the installed command makes no request.
+    (cache / "update-check.json").write_text(
+        json.dumps({"checked": time.time(), "latest": "999.0.0"})
+    )
+    run = subprocess.run(
+        [str(tmp_path / "bin" / "git-see"), "--no-open"],
+        cwd=repo.path,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert run.stderr == (
+        f"git see: 999.0.0 is available (you have {version()}). "
+        "Upgrade with: uv tool install git-see@latest\n"
+    )
